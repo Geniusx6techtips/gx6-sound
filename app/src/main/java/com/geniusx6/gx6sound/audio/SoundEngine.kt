@@ -1,0 +1,376 @@
+// GX6 Sound — global audio-effects engine (session 0).
+// Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
+//
+// Effects attach to audio session 0, the global output mix, so they shape
+// sound from other apps too. Honest limits, shown in the app as well:
+//  - Some OEMs (Samsung included on some builds) refuse or ignore global
+//    effects, or another app's own effects take priority. We report which
+//    effects actually attached instead of pretending.
+//  - Apps that use their own audio session with exclusive effects, or
+//    offloaded/Direct playback, can bypass the global mix entirely.
+//  - This tunes the character toward iPhone; it cannot change the
+//    physical speaker. Exact iPhone sound is not possible on Samsung
+//    hardware.
+package com.geniusx6.gx6sound.audio
+
+import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Virtualizer
+import android.os.Build
+import android.database.ContentObserver
+import android.os.Handler
+import android.provider.Settings
+import android.os.Looper
+import com.geniusx6.gx6sound.data.Prefs
+
+/** What actually attached on this phone — reported honestly in the UI. */
+data class EffectStatus(
+    val equalizer: Boolean = false,
+    val bassBoost: Boolean = false,
+    val virtualizer: Boolean = false,
+    val loudness: Boolean = false,
+    val limiter: Boolean = false,
+    val bandCentreHz: List<Float> = emptyList(),
+    val minDb: Float = -12f,
+    val maxDb: Float = 12f,
+    val error: String? = null
+) {
+    val anyAttached: Boolean
+        get() = equalizer || bassBoost || virtualizer || loudness || limiter
+}
+
+object SoundEngine {
+
+    private const val PRIORITY = 100
+    private const val GLOBAL_SESSION = 0
+
+    private var equalizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
+    private var loudness: LoudnessEnhancer? = null
+    private var dynamics: DynamicsProcessing? = null
+
+    var status: EffectStatus = EffectStatus()
+        private set
+    var output: OutputType = OutputType.SPEAKER
+        private set
+    var profile: SoundProfile = Presets.IPHONE_WARM
+        private set
+    var masterOn: Boolean = true
+        private set
+
+    private var prefs: Prefs? = null
+    private var audioManager: AudioManager? = null
+    private var deviceCallback: AudioDeviceCallback? = null
+    private val listeners = mutableSetOf<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun addListener(l: () -> Unit) { listeners += l }
+    fun removeListener(l: () -> Unit) { listeners -= l }
+    private fun notifyListeners() {
+        main.post { listeners.toList().forEach { runCatching { it() } } }
+    }
+
+    /** Attach effects (idempotent) and apply the saved profile. */
+    @Synchronized
+    fun start(context: Context) {
+        val app = context.applicationContext
+        if (prefs == null) prefs = Prefs(app)
+        if (audioManager == null) {
+            audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        }
+        masterOn = prefs!!.masterOn
+        output = detectOutput()
+        profile = prefs!!.loadProfile(output)
+        attachEffects()
+        applyProfile()
+        registerDeviceCallback()
+        registerVolumeObserver(app)
+        notifyListeners()
+    }
+
+    @Synchronized
+    fun setMasterOn(on: Boolean) {
+        masterOn = on
+        prefs?.masterOn = on
+        applyEnabled()
+        notifyListeners()
+    }
+
+    /** Apply + persist a profile for the current output. */
+    @Synchronized
+    fun setProfile(newProfile: SoundProfile) {
+        profile = newProfile
+        prefs?.saveProfile(output, newProfile)
+        applyProfile()
+        notifyListeners()
+    }
+
+    private fun attachEffects() {
+        if (status.anyAttached) return
+        var eqOk = false
+        var bassOk = false
+        var virtOk = false
+        var loudOk = false
+        var limiterOk = false
+        var bands: List<Float> = emptyList()
+        var minDb = -12f
+        var maxDb = 12f
+        val errors = mutableListOf<String>()
+
+        try {
+            val eq = Equalizer(PRIORITY, GLOBAL_SESSION)
+            val n = eq.numberOfBands.toInt()
+            bands = (0 until n).map { eq.getCenterFreq(it.toShort()) / 1000f }
+            val range = eq.bandLevelRange // millibels
+            minDb = range[0] / 100f
+            maxDb = range[1] / 100f
+            equalizer = eq
+            eqOk = true
+        } catch (e: Exception) {
+            errors += "Equalizer refused (${e.javaClass.simpleName})"
+        }
+        try {
+            val bb = BassBoost(PRIORITY, GLOBAL_SESSION)
+            if (bb.strengthSupported) { bassBoost = bb; bassOk = true } else bb.release()
+        } catch (e: Exception) {
+            errors += "Bass boost refused (${e.javaClass.simpleName})"
+        }
+        try {
+            val v = Virtualizer(PRIORITY, GLOBAL_SESSION)
+            if (v.strengthSupported) { virtualizer = v; virtOk = true } else v.release()
+        } catch (e: Exception) {
+            errors += "Virtualizer refused (${e.javaClass.simpleName})"
+        }
+        try {
+            loudness = LoudnessEnhancer(GLOBAL_SESSION)
+            loudOk = true
+        } catch (e: Exception) {
+            errors += "Loudness refused (${e.javaClass.simpleName})"
+        }
+        // Gentle limiter (API 28+): catches bass-boost peaks before they
+        // distort the small speaker. Conservative on purpose.
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                val config = DynamicsProcessing.Config.Builder(
+                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                    2,          // channels
+                    false, 0,   // pre-EQ off (Equalizer above does EQ)
+                    true, 3,    // 3-band compressor
+                    false, 0,   // post-EQ off
+                    true        // limiter on
+                ).setMbcAllChannelsTo(mbcFor(profile.limiterStrength))
+                    .setLimiterAllChannelsTo(limiterFor(profile.limiterStrength))
+                    .build()
+                dynamics = DynamicsProcessing(PRIORITY, GLOBAL_SESSION, config)
+                limiterOk = true
+            } catch (e: Exception) {
+                errors += "Limiter unavailable (${e.javaClass.simpleName})"
+            }
+        }
+        status = EffectStatus(
+            equalizer = eqOk, bassBoost = bassOk, virtualizer = virtOk,
+            loudness = loudOk, limiter = limiterOk,
+            bandCentreHz = bands, minDb = minDb, maxDb = maxDb,
+            error = errors.takeIf { it.isNotEmpty() }?.joinToString("; ")
+        )
+    }
+
+    /** 1.0 normally; eases toward 0.4 as volume passes 85% (if enabled). */
+    private fun bassScaleForVolume(): Float {
+        if (!profile.volumeLinkedBass) return 1f
+        val am = audioManager ?: return 1f
+        val max = runCatching { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+            .getOrDefault(0)
+        if (max <= 0) return 1f
+        val vol = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }
+            .getOrDefault(0).toFloat() / max
+        return if (vol <= 0.85f) 1f
+        else 1f - ((vol - 0.85f) / 0.15f).coerceIn(0f, 1f) * 0.6f
+    }
+
+    private fun applyProfile() {
+        val s = status
+        val bassScale = bassScaleForVolume()
+        try {
+            equalizer?.let { eq ->
+                val gains = Presets.gainsForBands(
+                    profile.curve, s.bandCentreHz, s.minDb, s.maxDb
+                )
+                gains.forEachIndexed { i, db ->
+                    // Low bands ease off near max volume (distortion guard).
+                    val adjusted = if (s.bandCentreHz[i] < 300f && db > 0) {
+                        db * bassScale
+                    } else db
+                    eq.setBandLevel(i.toShort(), (adjusted * 100).toInt().toShort())
+                }
+            }
+        } catch (_: Exception) { /* OEM dropped the effect; status stays honest */ }
+        runCatching {
+            bassBoost?.setStrength(
+                (profile.bassBoost * bassScale).toInt().coerceIn(0, 1000).toShort()
+            )
+        }
+        runCatching { virtualizer?.setStrength(profile.virtualizer.coerceIn(0, 1000).toShort()) }
+        runCatching { loudness?.setTargetGain(profile.loudnessMb.coerceIn(0, 600)) }
+        applyDynamics()
+        applyEnabled()
+    }
+
+    private fun limiterFor(strength: Int): DynamicsProcessing.Limiter {
+        val enabled = profile.limiterOn
+        // Strength 0..100 -> threshold -1..-9 dB, ratio 4..20.
+        val t = strength.coerceIn(0, 100) / 100f
+        return DynamicsProcessing.Limiter(
+            true, enabled, 0,
+            1f,                 // attack ms
+            60f,                // release ms
+            4f + 16f * t,       // ratio
+            -1f - 8f * t,       // threshold dB
+            0f                  // post gain dB
+        )
+    }
+
+    private fun mbcFor(strength: Int): DynamicsProcessing.Mbc {
+        val enabled = profile.limiterOn
+        val t = strength.coerceIn(0, 100) / 100f
+        val ratio = 1f + 3f * t
+        val threshold = -12f - 18f * t
+        fun band(cutoff: Float) = DynamicsProcessing.MbcBand(
+            true, cutoff,
+            5f,          // attack ms
+            80f,         // release ms
+            ratio, threshold,
+            6f,          // knee width dB
+            -60f,        // noise gate threshold
+            1f,          // expander ratio (off)
+            0f,          // pre gain
+            2f * t       // gentle makeup gain
+        )
+        return DynamicsProcessing.Mbc(true, enabled, 3).apply {
+            setBand(0, band(250f))
+            setBand(1, band(2000f))
+            setBand(2, band(20000f))
+        }
+    }
+
+    /** Preamp + balance + compressor/limiter via DynamicsProcessing. */
+    private fun applyDynamics() {
+        val dp = dynamics ?: return
+        if (Build.VERSION.SDK_INT < 28) return
+        runCatching {
+            dp.setMbcAllChannelsTo(mbcFor(profile.limiterStrength))
+            dp.setLimiterAllChannelsTo(limiterFor(profile.limiterStrength))
+            // Balance: attenuate the opposite channel (never boost past 0).
+            val bal = profile.balance.coerceIn(-50, 50) / 50f // -1..1
+            val leftDb = profile.preampDb + if (bal > 0) -12f * bal else 0f
+            val rightDb = profile.preampDb + if (bal < 0) 12f * bal else 0f
+            dp.setInputGainbyChannel(0, leftDb)
+            dp.setInputGainbyChannel(1, rightDb)
+        }
+    }
+
+    private fun applyEnabled() {
+        val on = masterOn
+        runCatching { equalizer?.enabled = on }
+        runCatching { bassBoost?.enabled = on && profile.bassBoost > 0 }
+        runCatching { virtualizer?.enabled = on && profile.virtualizer > 0 }
+        runCatching { loudness?.enabled = on && profile.loudnessMb > 0 }
+        runCatching { dynamics?.enabled = on }
+    }
+
+    /** Current output, preferring external devices over the speaker. */
+    fun detectOutput(): OutputType {
+        val am = audioManager ?: return OutputType.SPEAKER
+        val devices = runCatching {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        }.getOrDefault(emptyList())
+        fun has(vararg types: Int) = devices.any { it.type in types }
+        return when {
+            has(
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_HEARING_AID
+            ) -> OutputType.BLUETOOTH
+            has(
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_WIRED_HEADSET
+            ) -> OutputType.WIRED
+            has(
+                AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_USB_DEVICE,
+                AudioDeviceInfo.TYPE_USB_ACCESSORY
+            ) -> OutputType.USB
+            has(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) -> OutputType.SPEAKER
+            else -> OutputType.OTHER
+        }
+    }
+
+    private fun registerDeviceCallback() {
+        val am = audioManager ?: return
+        if (deviceCallback != null) return
+        val cb = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) =
+                onOutputMaybeChanged()
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) =
+                onOutputMaybeChanged()
+        }
+        deviceCallback = cb
+        runCatching { am.registerAudioDeviceCallback(cb, main) }
+    }
+
+    @Synchronized
+    private fun onOutputMaybeChanged() {
+        val newOutput = detectOutput()
+        if (newOutput != output) {
+            output = newOutput
+            // Per-output memory: each output recalls its own profile.
+            prefs?.let { profile = it.loadProfile(output) }
+            applyProfile()
+            notifyListeners()
+        }
+    }
+
+    private var volumeObserver: ContentObserver? = null
+    private var appContext: Context? = null
+
+    private fun registerVolumeObserver(context: Context) {
+        appContext = context
+        if (volumeObserver != null) return
+        val observer = object : ContentObserver(main) {
+            override fun onChange(selfChange: Boolean) {
+                synchronized(this@SoundEngine) { applyProfile() }
+            }
+        }
+        volumeObserver = observer
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.System.CONTENT_URI, true, observer
+            )
+        }
+    }
+
+    /** Release everything (service stopping for good). */
+    @Synchronized
+    fun stop() {
+        runCatching { deviceCallback?.let { audioManager?.unregisterAudioDeviceCallback(it) } }
+        deviceCallback = null
+        runCatching {
+            volumeObserver?.let { appContext?.contentResolver?.unregisterContentObserver(it) }
+        }
+        volumeObserver = null
+        listOf(equalizer, bassBoost, virtualizer, loudness, dynamics)
+            .forEach { runCatching { it?.release() } }
+        equalizer = null; bassBoost = null; virtualizer = null
+        loudness = null; dynamics = null
+        status = EffectStatus()
+        notifyListeners()
+    }
+}

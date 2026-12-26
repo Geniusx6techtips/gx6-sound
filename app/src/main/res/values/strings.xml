@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GX6 Sound strings. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
+<resources>
+    <string name="app_name">GX6 Sound</string>
+    <string name="tagline">Warm, full, iPhone-style tuning</string>
+    <string name="credit">Created by GeniusX6 (Adhip Pandey) — free, unlimited</string>
+</resources>

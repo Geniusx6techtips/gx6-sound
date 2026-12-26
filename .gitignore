@@ -1,0 +1,11 @@
+app/build/
+.gradle/
+.kotlin/
+local.properties
+# Signing secrets — never commit (see SIGNING.md)
+release-keystore/
+*.keystore
+*.jks
+*.p12
+keystore.properties
+*.idsig

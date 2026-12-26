@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GX6 Sound dark theme. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
+<resources>
+    <style name="Theme.GX6Sound" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gx_bg_deep</item>
+        <item name="android:statusBarColor">@color/gx_bg_deep</item>
+        <item name="android:navigationBarColor">@color/gx_bg_deep</item>
+        <item name="android:colorAccent">@color/gx_brand_red</item>
+        <item name="android:colorPrimary">@color/gx_brand_red</item>
+        <item name="android:colorBackground">@color/gx_bg</item>
+        <item name="android:textColorPrimary">@color/gx_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_text_secondary</item>
+        <item name="android:textColorHint">@color/gx_text_muted</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.GX6Sound.Dialog</item>
+    </style>
+    <style name="Theme.GX6Sound.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@color/gx_surface</item>
+        <item name="android:colorAccent">@color/gx_brand_green_bright</item>
+        <item name="android:textColorPrimary">@color/gx_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_text_secondary</item>
+    </style>
+</resources>
