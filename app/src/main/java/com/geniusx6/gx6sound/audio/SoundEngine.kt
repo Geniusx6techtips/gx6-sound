@@ -8,14 +8,15 @@
 //    effects actually attached instead of pretending.
 //  - Apps that use their own audio session with exclusive effects, or
 //    offloaded/Direct playback, can bypass the global mix entirely.
-//  - This tunes the character toward iPhone; it cannot change the
-//    physical speaker. Exact iPhone sound is not possible on Samsung
+//  - Premium flagship-style warm tuning; it cannot change the
+//    physical speaker. Exact flagship sound needs that flagship's
 //    hardware.
 package com.geniusx6.gx6sound.audio
 
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioPlaybackConfiguration
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
 import android.media.audiofx.DynamicsProcessing
@@ -49,6 +50,7 @@ object SoundEngine {
 
     private const val PRIORITY = 100
     private const val GLOBAL_SESSION = 0
+    private const val WATCHDOG_MS = 60_000L
 
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
@@ -60,7 +62,14 @@ object SoundEngine {
         private set
     var output: OutputType = OutputType.SPEAKER
         private set
-    var profile: SoundProfile = Presets.IPHONE_WARM
+    /**
+     * Per-device profile key: output type + Android device id only
+     * (e.g. "device:bluetooth-42"). No Bluetooth name/address is read,
+     * so no Bluetooth permission is needed. Speaker uses its type key.
+     */
+    var profileKey: String = OutputType.SPEAKER.key
+        private set
+    var profile: SoundProfile = Presets.GX_SIGNATURE_WARM
         private set
     var masterOn: Boolean = true
         private set
@@ -92,12 +101,16 @@ object SoundEngine {
             audioManager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         }
         masterOn = prefs!!.masterOn
-        output = detectOutput()
-        profile = prefs!!.loadProfile(output)
+        val (detectedOutput, detectedKey) = detectOutputAndKey()
+        output = detectedOutput
+        profileKey = detectedKey
+        profile = loadCurrentProfile()
         attachEffects()
         applyProfile()
         registerDeviceCallback()
         registerVolumeObserver(app)
+        registerPlaybackCallback()
+        startWatchdog()
         notifyListeners()
     }
 
@@ -109,11 +122,35 @@ object SoundEngine {
         notifyListeners()
     }
 
-    /** Apply + persist a profile for the current output. */
+    /** Apply + persist a profile for the current output/device. */
     @Synchronized
     fun setProfile(newProfile: SoundProfile) {
-        profile = newProfile
-        prefs?.saveProfile(output, newProfile)
+        profile = Presets.migrated(newProfile)
+        prefs?.saveProfile(output, profile)
+        if (profileKey != output.key) {
+            prefs?.saveProfileForKey(profileKey, profile)
+        }
+        applyProfile()
+        notifyListeners()
+    }
+
+    /** This device's own profile, falling back to the output-type one. */
+    private fun loadCurrentProfile(): SoundProfile {
+        val p = prefs ?: return Presets.GX_SIGNATURE_WARM
+        return if (profileKey != output.key) {
+            p.loadProfileForKey(profileKey) ?: p.loadProfile(output)
+        } else p.loadProfile(output)
+    }
+
+    /**
+     * Re-read everything from prefs and re-apply (after backup restore
+     * or a Settings change like the boost cap / gaming option).
+     */
+    @Synchronized
+    fun reloadFromPrefs() {
+        val p = prefs ?: return
+        masterOn = p.masterOn
+        profile = loadCurrentProfile()
         applyProfile()
         notifyListeners()
     }
@@ -204,12 +241,28 @@ object SoundEngine {
      * Smooth by construction (see GainStaging.protection): riding the
      * volume buttons eases bass/limiter/cap gradually, no pumping.
      */
+    /** Boost after the user's optional hearing-safety cap. */
+    fun effectiveBoostDb(): Float = SafetyRules.cappedBoost(
+        profile.volumeBoostDb, prefs?.maxBoostCapDb ?: 12f
+    )
+
+    /** Profile as actually played: boost capped, gain re-derived. */
+    private fun effectiveProfile(): SoundProfile {
+        val capped = effectiveBoostDb()
+        if (capped >= profile.volumeBoostDb) return profile
+        val (preampDb, loudnessMb) = GainStaging.boostToGain(capped)
+        return profile.copy(
+            volumeBoostDb = capped, preampDb = preampDb,
+            loudnessMb = loudnessMb
+        )
+    }
+
     private fun refreshProtection() {
         volumeFraction = readVolumeFraction()
         protection = GainStaging.protection(
             speakerOutput = output == OutputType.SPEAKER,
             volumeFraction = volumeFraction,
-            boostDb = profile.volumeBoostDb,
+            boostDb = effectiveBoostDb(),
             limiterStrength = profile.limiterStrength
         )
     }
@@ -240,8 +293,15 @@ object SoundEngine {
                 (profile.bassBoost * bassScale).toInt().coerceIn(0, 1000).toShort()
             )
         }
-        runCatching { virtualizer?.setStrength(profile.virtualizer.coerceIn(0, 1000).toShort()) }
-        val (_, effectiveLoudnessMb) = GainStaging.effectiveGain(profile, protection)
+        runCatching {
+            virtualizer?.setStrength(
+                SafetyRules.effectiveVirtualizer(
+                    profile, prefs?.gamingVirtualizerOff ?: true
+                ).toShort()
+            )
+        }
+        val (_, effectiveLoudnessMb) =
+            GainStaging.effectiveGain(effectiveProfile(), protection)
         runCatching { loudness?.setTargetGain(effectiveLoudnessMb.coerceIn(0, 600)) }
         applyDynamics()
         applyEnabled()
@@ -292,7 +352,7 @@ object SoundEngine {
             // Balance: attenuate the opposite channel (never boost past 0).
             val bal = profile.balance.coerceIn(-50, 50) / 50f // -1..1
             val (effectivePreampDb, _) =
-                GainStaging.effectiveGain(profile, protection)
+                GainStaging.effectiveGain(effectiveProfile(), protection)
             val leftDb = effectivePreampDb + if (bal > 0) -12f * bal else 0f
             val rightDb = effectivePreampDb + if (bal < 0) 12f * bal else 0f
             dp.setInputGainbyChannel(0, leftDb)
@@ -304,39 +364,55 @@ object SoundEngine {
         val on = masterOn
         runCatching { equalizer?.enabled = on }
         runCatching { bassBoost?.enabled = on && profile.bassBoost > 0 }
-        runCatching { virtualizer?.enabled = on && profile.virtualizer > 0 }
+        runCatching {
+            virtualizer?.enabled = on && SafetyRules.effectiveVirtualizer(
+                profile, prefs?.gamingVirtualizerOff ?: true
+            ) > 0
+        }
         runCatching {
             loudness?.enabled = on &&
-                GainStaging.effectiveGain(profile, protection).second > 0
+                GainStaging.effectiveGain(effectiveProfile(), protection).second > 0
         }
         runCatching { dynamics?.enabled = on }
     }
 
     /** Current output, preferring external devices over the speaker. */
-    fun detectOutput(): OutputType {
-        val am = audioManager ?: return OutputType.SPEAKER
+    fun detectOutput(): OutputType = detectOutputAndKey().first
+
+    /**
+     * Current output + per-device profile key. External devices key by
+     * type + Android device id only — never a Bluetooth name/address,
+     * so auto-switching needs no Bluetooth permission.
+     */
+    fun detectOutputAndKey(): Pair<OutputType, String> {
+        val am = audioManager
+            ?: return OutputType.SPEAKER to OutputType.SPEAKER.key
         val devices = runCatching {
             am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
         }.getOrDefault(emptyList())
-        fun has(vararg types: Int) = devices.any { it.type in types }
-        return when {
-            has(
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLE_HEADSET,
-                AudioDeviceInfo.TYPE_BLE_SPEAKER,
-                AudioDeviceInfo.TYPE_HEARING_AID
-            ) -> OutputType.BLUETOOTH
-            has(
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                AudioDeviceInfo.TYPE_WIRED_HEADSET
-            ) -> OutputType.WIRED
-            has(
-                AudioDeviceInfo.TYPE_USB_HEADSET,
-                AudioDeviceInfo.TYPE_USB_DEVICE,
-                AudioDeviceInfo.TYPE_USB_ACCESSORY
-            ) -> OutputType.USB
-            has(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) -> OutputType.SPEAKER
-            else -> OutputType.OTHER
+        fun firstOf(vararg types: Int): AudioDeviceInfo? =
+            devices.firstOrNull { it.type in types }
+        fun deviceKey(output: OutputType, device: AudioDeviceInfo) =
+            "device:${output.key}-${device.id}"
+        firstOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_HEARING_AID
+        )?.let { return OutputType.BLUETOOTH to deviceKey(OutputType.BLUETOOTH, it) }
+        firstOf(
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET
+        )?.let { return OutputType.WIRED to deviceKey(OutputType.WIRED, it) }
+        firstOf(
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_USB_ACCESSORY
+        )?.let { return OutputType.USB to deviceKey(OutputType.USB, it) }
+        return if (firstOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) != null) {
+            OutputType.SPEAKER to OutputType.SPEAKER.key
+        } else {
+            OutputType.OTHER to OutputType.OTHER.key
         }
     }
 
@@ -355,14 +431,81 @@ object SoundEngine {
 
     @Synchronized
     private fun onOutputMaybeChanged() {
-        val newOutput = detectOutput()
-        if (newOutput != output) {
+        val (newOutput, newKey) = detectOutputAndKey()
+        if (newOutput != output || newKey != profileKey) {
             output = newOutput
-            // Per-output memory: each output recalls its own profile.
-            prefs?.let { profile = it.loadProfile(output) }
+            profileKey = newKey
+            // Per-output/per-device memory: each recalls its own profile
+            // automatically (Bluetooth headphones vs speaker vs wired).
+            profile = loadCurrentProfile()
             applyProfile()
             notifyListeners()
         }
+    }
+
+    // ---- Watchdog: effects dying is the #1 equaliser-app complaint ----
+    // Some OEMs drop global effects when sessions change or after an
+    // update. A slow 60-second check (not busy polling) plus a playback
+    // callback re-attach anything that lost control. Battery cost is
+    // one tiny check a minute while the service runs; volume/routing
+    // are event-driven (observers/callbacks), never polled.
+
+    private var watchdog: Runnable? = null
+    private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
+
+    private fun startWatchdog() {
+        if (watchdog != null) return
+        val runnable = object : Runnable {
+            override fun run() {
+                synchronized(this@SoundEngine) { reattachIfDropped() }
+                main.postDelayed(this, WATCHDOG_MS)
+            }
+        }
+        watchdog = runnable
+        main.postDelayed(runnable, WATCHDOG_MS)
+    }
+
+    private fun registerPlaybackCallback() {
+        val am = audioManager ?: return
+        if (playbackCallback != null) return
+        val cb = object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(
+                configs: MutableList<AudioPlaybackConfiguration>?
+            ) {
+                // New playback started: make sure effects still hold.
+                synchronized(this@SoundEngine) {
+                    reattachIfDropped()
+                    applyProfile()
+                }
+                notifyListeners()
+            }
+        }
+        playbackCallback = cb
+        runCatching { am.registerAudioPlaybackCallback(cb, main) }
+    }
+
+    /**
+     * If an effect that attached earlier lost control (or vanished),
+     * release everything and attach fresh. No-op when all is healthy
+     * or when this phone never accepted global effects at all.
+     */
+    @Synchronized
+    fun reattachIfDropped() {
+        if (!status.anyAttached) return
+        val dropped = listOf(equalizer, bassBoost, virtualizer, loudness, dynamics)
+            .any { effect ->
+                effect != null && !runCatching { effect.hasControl() }
+                    .getOrDefault(false)
+            }
+        if (!dropped) return
+        listOf(equalizer, bassBoost, virtualizer, loudness, dynamics)
+            .forEach { runCatching { it?.release() } }
+        equalizer = null; bassBoost = null; virtualizer = null
+        loudness = null; dynamics = null
+        status = EffectStatus()
+        attachEffects()
+        applyProfile()
+        notifyListeners()
     }
 
     private var volumeObserver: ContentObserver? = null
@@ -388,6 +531,14 @@ object SoundEngine {
     /** Release everything (service stopping for good). */
     @Synchronized
     fun stop() {
+        watchdog?.let { main.removeCallbacks(it) }
+        watchdog = null
+        runCatching {
+            playbackCallback?.let {
+                audioManager?.unregisterAudioPlaybackCallback(it)
+            }
+        }
+        playbackCallback = null
         runCatching { deviceCallback?.let { audioManager?.unregisterAudioDeviceCallback(it) } }
         deviceCallback = null
         runCatching {

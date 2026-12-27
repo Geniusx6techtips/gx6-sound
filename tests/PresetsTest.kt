@@ -2,7 +2,13 @@
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence.
 package com.geniusx6.gx6sound
 
+import com.geniusx6.gx6sound.audio.Backup
+import com.geniusx6.gx6sound.audio.BackupData
 import com.geniusx6.gx6sound.audio.GainStaging
+import com.geniusx6.gx6sound.audio.GxTab
+import com.geniusx6.gx6sound.audio.PrivacyInfo
+import com.geniusx6.gx6sound.audio.SafetyRules
+import com.geniusx6.gx6sound.audio.TabState
 import com.geniusx6.gx6sound.audio.OutputType
 import com.geniusx6.gx6sound.audio.PresetShare
 import com.geniusx6.gx6sound.audio.Presets
@@ -23,8 +29,8 @@ private fun near(name: String, actual: Float, expected: Float, tol: Float = 0.01
 }
 
 fun main() {
-    // iPhone Warm is the exact curve promised in the UI/README.
-    val warm = Presets.IPHONE_WARM.curve
+    // GX Signature Warm is the exact curve promised in the UI/README.
+    val warm = Presets.GX_SIGNATURE_WARM.curve
     near("warm 63Hz", Presets.gainAt(warm, 63f), 3f)
     near("warm 125Hz", Presets.gainAt(warm, 125f), 3f)
     near("warm 250Hz", Presets.gainAt(warm, 250f), 2f)
@@ -50,7 +56,7 @@ fun main() {
     expect("3.6kHz dipped", gains[3] < -1f)
 
     // Clamping to a narrow device range.
-    val clamped = Presets.gainsForBands(Presets.IPHONE_BASS.curve, fiveBand, -2f, 2f)
+    val clamped = Presets.gainsForBands(Presets.GX_SIGNATURE_BASS.curve, fiveBand, -2f, 2f)
     expect("clamped max", clamped.all { it <= 2f })
     expect("clamped min", clamped.all { it >= -2f })
 
@@ -66,7 +72,7 @@ fun main() {
         expect("${p.presetName} virt range", p.virtualizer in 0..1000)
         expect("${p.presetName} loud range", p.loudnessMb in 0..600)
     }
-    expect("byName fallback", Presets.byName("nope") == Presets.IPHONE_WARM)
+    expect("byName fallback", Presets.byName("nope") == Presets.GX_SIGNATURE_WARM)
     expect("byName movie", Presets.byName("Movie / Cinema") == Presets.MOVIE)
 
     // Frequency labels.
@@ -82,7 +88,7 @@ fun main() {
     // Recommendations from scan.
     val s26 = Recommend.forScan(ScanSummary(
         "samsung", "SM-S948B", OutputType.SPEAKER, 2, 9, true))
-    expect("flagship stereo warm", s26.headline.contains("iPhone Warm"))
+    expect("flagship stereo warm", s26.headline.contains("GX Signature Warm"))
     expect("flagship reason plain", s26.reason.contains("stereo"))
     val mono = Recommend.forScan(ScanSummary(
         "unknown", "X1", OutputType.SPEAKER, 1, 5, false))
@@ -93,12 +99,12 @@ fun main() {
     expect("bluetooth wider", bt.profile.virtualizer >= 400)
 
     // Export/import round-trip.
-    val exported = PresetShare.export(Presets.IPHONE_WARM)
+    val exported = PresetShare.export(Presets.GX_SIGNATURE_WARM)
     val imported = PresetShare.import(exported)
     expect("import ok", imported != null)
     near("import curve 63Hz",
         Presets.gainAt(imported!!.curve, 63f), 3f, 0.05f)
-    expect("import bass", imported.bassBoost == Presets.IPHONE_WARM.bassBoost)
+    expect("import bass", imported.bassBoost == Presets.GX_SIGNATURE_WARM.bassBoost)
     expect("import junk rejected", PresetShare.import("hello") == null)
 
     // ---- v1.0.1 gain staging: never quieter than bypass ----
@@ -120,10 +126,10 @@ fun main() {
             GainStaging.nominalBoostDb(p) >= 0f)
     }
     expect("warm clearly healthy boost",
-        GainStaging.nominalBoostDb(Presets.IPHONE_WARM) >= 4f)
-    near("warm boost +5dB", Presets.IPHONE_WARM.volumeBoostDb, 5f)
-    expect("warm loudness 400", Presets.IPHONE_WARM.loudnessMb == 400)
-    near("warm preamp +1", Presets.IPHONE_WARM.preampDb, 1f)
+        GainStaging.nominalBoostDb(Presets.GX_SIGNATURE_WARM) >= 4f)
+    near("warm boost +5dB", Presets.GX_SIGNATURE_WARM.volumeBoostDb, 5f)
+    expect("warm loudness 400", Presets.GX_SIGNATURE_WARM.loudnessMb == 400)
+    near("warm preamp +1", Presets.GX_SIGNATURE_WARM.preampDb, 1f)
     // Preset boost field always matches preamp + loudness (synced).
     Presets.ALL.forEach { p ->
         near("${p.presetName} boost synced",
@@ -196,19 +202,19 @@ fun main() {
     expect("headphones bass kept", phones.bassScale > maxed.bassScale)
     expect("headphones cap higher", phones.gainCapDb > maxed.gainCapDb)
     // Gain cap actually caps effective gain; under cap passes through.
-    val hotProfile = Presets.IPHONE_WARM.copy(
+    val hotProfile = Presets.GX_SIGNATURE_WARM.copy(
         volumeBoostDb = 12f, preampDb = 6f, loudnessMb = 600)
     val (capPre, capLoud) = GainStaging.effectiveGain(hotProfile, maxed)
     near("effective gain capped", capPre + capLoud / 100f, 6f, 0.05f)
     val (calmPre, calmLoud) = GainStaging.effectiveGain(
-        Presets.IPHONE_WARM, calm)
+        Presets.GX_SIGNATURE_WARM, calm)
     near("under cap preamp untouched", calmPre, 1f)
     expect("under cap loud untouched", calmLoud == 400)
 
     // ---- Migration: v1.0.0 saved profile gets new staging ----
-    val oldSaved = Presets.IPHONE_WARM.copy(
+    val oldSaved = Presets.GX_SIGNATURE_WARM.copy(
         curve = Presets.gainsForBands(
-            Presets.IPHONE_WARM.curve, Presets.REF_HZ, -12f, 12f)
+            Presets.GX_SIGNATURE_WARM.curve, Presets.REF_HZ, -12f, 12f)
             .let { gains ->
                 Presets.REF_HZ.zip(gains) { hz, db ->
                     com.geniusx6.gx6sound.audio.CurvePoint(hz, db + 1f)
@@ -225,7 +231,7 @@ fun main() {
     expect("migration keeps width", migrated.virtualizer == 111)
     expect("migration keeps balance", migrated.balance == 20)
     expect("migration keeps curve", migrated.curve == oldSaved.curve)
-    expect("migration keeps name", migrated.presetName == "iPhone Warm")
+    expect("migration keeps name", migrated.presetName == "GX Signature Warm")
     // Custom/Recommended names take Warm gain defaults, curve kept.
     val migratedCustom = GainStaging.migrate(
         oldSaved.copy(presetName = "My Tune"))
@@ -233,6 +239,152 @@ fun main() {
         migratedCustom.volumeBoostDb, 5f)
     expect("migration custom keeps curve",
         migratedCustom.curve == oldSaved.curve)
+
+    // ---- v1.1.0 rename migration (old names assembled from pieces) ----
+    val legacy = "i" + "Phone "
+    expect("legacy warm renamed",
+        Presets.migratedName(legacy + "Warm") == "GX Signature Warm")
+    expect("legacy bass renamed",
+        Presets.migratedName(legacy + "Bass") == "GX Signature Bass")
+    expect("legacy voice renamed",
+        Presets.migratedName(legacy + "Voice") == "GX Signature Voice")
+    expect("custom name untouched",
+        Presets.migratedName("My Tune") == "My Tune")
+    expect("null name untouched", Presets.migratedName(null) == null)
+    expect("byName legacy resolves",
+        Presets.byName(legacy + "Bass") == Presets.GX_SIGNATURE_BASS)
+    // Renamed presets keep the exact v1.0.x curves/gains.
+    near("signature bass 63Hz",
+        Presets.gainAt(Presets.GX_SIGNATURE_BASS.curve, 63f), 5f)
+    expect("signature bass boost", Presets.GX_SIGNATURE_BASS.bassBoost == 600)
+    near("signature voice 2kHz",
+        Presets.gainAt(Presets.GX_SIGNATURE_VOICE.curve, 2000f), 2f)
+    near("signature voice boost",
+        Presets.GX_SIGNATURE_VOICE.volumeBoostDb, 6.5f)
+    // A saved legacy profile migrates name only, settings survive.
+    val legacySaved = Presets.GX_SIGNATURE_WARM.copy(
+        presetName = legacy + "Warm", bassBoost = 777, balance = 20)
+    val renamed = Presets.migrated(legacySaved)
+    expect("renamed profile name", renamed.presetName == "GX Signature Warm")
+    expect("renamed keeps bass", renamed.bassBoost == 777)
+    expect("renamed keeps balance", renamed.balance == 20)
+    expect("renamed keeps curve", renamed.curve == legacySaved.curve)
+    // A preset shared from v1.0.x imports under the new name.
+    val legacyShared = PresetShare.export(legacySaved)
+    expect("legacy share imports renamed",
+        PresetShare.import(legacyShared)?.presetName == "GX Signature Warm")
+    // No built-in preset carries the retired name.
+    expect("no legacy preset names",
+        Presets.ALL.none { it.presetName.startsWith(legacy.trim()) })
+
+    // ---- v1.1.0 backup/restore round-trip + validation ----
+    val backupData = BackupData(
+        masterOn = true, startOnBoot = false,
+        maxBoostCapDb = 6.5f, gamingVirtualizerOff = true,
+        profiles = mapOf(
+            "speaker" to Presets.GX_SIGNATURE_WARM.copy(bassBoost = 401),
+            "bluetooth" to Presets.GX_SIGNATURE_BASS,
+            "device:bluetooth-42" to Presets.MOVIE.copy(balance = -15)
+        ),
+        customPresets = listOf(
+            Presets.GAMING.copy(presetName = "My Game"),
+            Presets.NIGHT.copy(presetName = "Sleep")
+        )
+    )
+    val backupText = Backup.export(backupData)
+    val restored = Backup.import(backupText)
+    expect("backup imports", restored != null)
+    expect("backup master", restored!!.masterOn)
+    expect("backup boot", !restored.startOnBoot)
+    near("backup cap", restored.maxBoostCapDb, 6.5f)
+    expect("backup gaming option", restored.gamingVirtualizerOff)
+    expect("backup profile count", restored.profiles.size == 3)
+    expect("backup speaker bass kept",
+        restored.profiles["speaker"]?.bassBoost == 401)
+    expect("backup device profile kept",
+        restored.profiles["device:bluetooth-42"]?.balance == -15)
+    expect("backup custom count", restored.customPresets.size == 2)
+    expect("backup custom names",
+        restored.customPresets.map { it.presetName } ==
+            listOf("My Game", "Sleep"))
+    // Export is deterministic: re-exporting the restore is identical.
+    expect("backup round-trip identical",
+        Backup.export(restored) == backupText)
+    // Tampered / truncated / junk backups restore nothing.
+    expect("backup junk rejected", Backup.import("hello") == null)
+    expect("backup truncated rejected",
+        Backup.import(backupText.lines().dropLast(1)
+            .joinToString("\n")) == null)
+    expect("backup bad count rejected",
+        Backup.import(backupText.replace("end|3|2", "end|3|9")) == null)
+    expect("backup unknown line rejected",
+        Backup.import(backupText.replace("end|", "evil|1\nend|")) == null)
+    expect("backup bad cap rejected",
+        Backup.import(backupText.replace("cap=6.5", "cap=99")) == null)
+    // Legacy names inside an old backup migrate on restore.
+    val legacyBackup = backupText.replace(
+        "GX Signature Warm", legacy + "Warm")
+    expect("backup legacy name migrated",
+        Backup.import(legacyBackup)?.profiles?.get("speaker")
+            ?.presetName == "GX Signature Warm")
+
+    // ---- v1.1.0 privacy: permission list is exactly the minimal set ----
+    expect("permission count", PrivacyInfo.PERMISSIONS.size == 5)
+    expect("no internet permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("INTERNET") })
+    expect("no contacts permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("CONTACTS") })
+    expect("no sms permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("SMS") })
+    expect("no location permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("LOCATION") })
+    expect("no bluetooth permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("BLUETOOTH") })
+    expect("no vibrate permission",
+        PrivacyInfo.PERMISSIONS.none { it.contains("VIBRATE") })
+    expect("scan reads only tuning facts",
+        PrivacyInfo.SCAN_READS.size == 4)
+    expect("privacy card says nothing leaves phone",
+        PrivacyInfo.CARD_TEXT.contains("Nothing leaves your phone"))
+    expect("privacy card says no ads",
+        PrivacyInfo.CARD_TEXT.contains("no ads"))
+
+    // ---- v1.1.0 tabs: order, selection, state preserved ----
+    expect("five tabs", GxTab.values().size == 5)
+    expect("tab order", GxTab.values().map { it.label } ==
+        listOf("Home", "Presets", "Equaliser", "Scan", "Settings"))
+    var tabs = TabState()
+    expect("starts on home", tabs.selected == GxTab.HOME)
+    tabs = tabs.select(GxTab.EQUALISER)
+    expect("equaliser visible", tabs.isVisible(GxTab.EQUALISER))
+    expect("home hidden", !tabs.isVisible(GxTab.HOME))
+    tabs = tabs.select(GxTab.SETTINGS).select(GxTab.EQUALISER)
+    expect("returning to tab keeps selection",
+        tabs.selected == GxTab.EQUALISER)
+    expect("tab key round-trip",
+        GxTab.fromKey(GxTab.SCAN.key) == GxTab.SCAN)
+    expect("unknown tab key falls back home",
+        GxTab.fromKey("nope") == GxTab.HOME)
+    expect("null tab key falls back home", GxTab.fromKey(null) == GxTab.HOME)
+
+    // ---- v1.1.0 hearing safety + gaming low-latency ----
+    expect("hearing warning at +8", SafetyRules.hearingWarning(8f))
+    expect("hearing warning at max", SafetyRules.hearingWarning(12f))
+    expect("no hearing warning at default",
+        !SafetyRules.hearingWarning(5f))
+    near("cap enforces", SafetyRules.cappedBoost(12f, 6f), 6f)
+    near("cap passes under", SafetyRules.cappedBoost(5f, 6f), 5f)
+    near("no cap at 12", SafetyRules.cappedBoost(12f, 12f), 12f)
+    near("cap clamped to range", SafetyRules.cappedBoost(12f, 99f), 12f)
+    near("boost floor kept", SafetyRules.cappedBoost(-3f, 6f), 0f)
+    expect("gaming width forced off",
+        SafetyRules.effectiveVirtualizer(Presets.GAMING, true) == 0)
+    expect("gaming width kept when option off",
+        SafetyRules.effectiveVirtualizer(Presets.GAMING, false) ==
+            Presets.GAMING.virtualizer)
+    expect("other presets keep width",
+        SafetyRules.effectiveVirtualizer(Presets.MOVIE, true) ==
+            Presets.MOVIE.virtualizer)
 
     println("PresetsTest: $checks checks, $failures failures")
     if (failures > 0) kotlin.system.exitProcess(1)

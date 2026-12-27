@@ -204,7 +204,7 @@ object GainStaging {
      * on/strength) to the current defaults for its preset, keeping
      * the user's preset choice, EQ curve, bass/width, balance and
      * volume-linked bass. Unknown names ("Recommended", custom
-     * presets) take the iPhone Warm gain defaults.
+     * presets) take the GX Signature Warm gain defaults.
      */
     fun migrate(profile: SoundProfile): SoundProfile {
         val base = Presets.byName(profile.presetName)

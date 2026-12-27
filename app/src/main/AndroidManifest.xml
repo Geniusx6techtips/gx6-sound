@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound — iPhone-style warm tuning for Android speakers.
+<!-- GX6 Sound — premium flagship-style warm tuning for Android speakers.
      Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature android:name="android.hardware.audio.output" android:required="false" />
 
-    <!-- Attach global audio effects and keep them alive. No account,
-         no network, no tracking: GX6 Sound never leaves the phone. -->
+    <!-- Privacy-minimal: only what tuning needs. No internet, no
+         contacts, no messages, no location, no photos, no Bluetooth
+         permission — nothing leaves the phone. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:label="@string/app_name"
@@ -38,6 +38,34 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Quick Settings tile: one-tap on/bypass from the shade. -->
+        <service
+            android:name=".audio.GxTileService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:icon="@drawable/ic_stat_sound"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home-screen widget toggle. -->
+        <receiver
+            android:name=".audio.GxWidgetProvider"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.geniusx6.gx6sound.WIDGET_TOGGLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
+        <!-- Restart after reboot AND after an app update, so effects
+             never silently die on upgrade. -->
         <receiver
             android:name=".audio.BootReceiver"
             android:exported="true"

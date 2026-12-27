@@ -13,7 +13,7 @@ import kotlin.math.ln
 
 class EqCurveView(context: Context) : View(context) {
 
-    private var curve: List<CurvePoint> = Presets.IPHONE_WARM.curve
+    private var curve: List<CurvePoint> = Presets.GX_SIGNATURE_WARM.curve
     private var maxDb = 9f
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

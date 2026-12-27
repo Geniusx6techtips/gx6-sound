@@ -20,6 +20,8 @@ trap 'rm -rf "$OUT"' EXIT
   app/src/main/java/com/geniusx6/gx6sound/audio/GainStaging.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/Recommend.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/PresetShare.kt \
+  app/src/main/java/com/geniusx6/gx6sound/audio/AppLogic.kt \
+  app/src/main/java/com/geniusx6/gx6sound/audio/Backup.kt \
   tests/PresetsTest.kt \
   -include-runtime -d "$OUT/tests.jar"
 

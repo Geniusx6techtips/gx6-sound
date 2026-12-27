@@ -107,6 +107,8 @@ class SoundService : Service() {
     private fun refreshNotification() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, buildNotification())
+        GxWidgetProvider.refresh(this)
+        GxTileService.requestRefresh(this)
     }
 
     private fun startForegroundCompat(notification: Notification) {

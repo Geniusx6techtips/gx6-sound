@@ -27,7 +27,7 @@ release re-stages the gain properly.
   presets are kept. Just install over the top.
 
 Everything from v1.0.0 is still here: phone scan + smart
-recommendation, 12 free presets (iPhone Warm default), unlimited
+recommendation, 12 free presets (GX Signature Warm default), unlimited
 custom presets with export/import, per-band EQ + live curve, bass,
 width, balance, A/B bypass, test sound, per-output profiles.
 
@@ -40,9 +40,9 @@ equaliser so they don't double-process.
 
 ## Honest limits
 
-- Exact iPhone sound is impossible — different speakers, amplifier
-  and Apple's private tuning. This is the closest tuning Android
-  allows.
+- Exact flagship sound needs that flagship's hardware — different
+  speakers, amplifier and private tuning. This is the closest
+  tuning Android allows.
 - Speaker protection greatly reduces distortion risk, but cannot
   guarantee zero distortion on every phone and song at max boost +
   max volume.

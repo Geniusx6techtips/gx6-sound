@@ -33,7 +33,8 @@ object PresetShare {
             Regex("\"$key\"\\s*:\\s*(true|false)").find(text)
                 ?.groupValues?.get(1)?.toBoolean() ?: default
         return SoundProfile(
-            presetName = name,
+            // Pre-v1.1.0 shared presets carry the old names; migrate.
+            presetName = Presets.migratedName(name) ?: name,
             curve = Presets.REF_HZ.zip(gains) { hz, db ->
                 CurvePoint(hz, db.coerceIn(-12f, 12f))
             },

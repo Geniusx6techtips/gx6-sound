@@ -35,27 +35,27 @@ object Recommend {
         val stereo = scan.speakerChannels >= 2
         return when (scan.output) {
             OutputType.BLUETOOTH, OutputType.WIRED, OutputType.USB -> Recommendation(
-                profile = Presets.IPHONE_BASS.copy(
+                profile = Presets.GX_SIGNATURE_BASS.copy(
                     presetName = "Recommended",
                     virtualizer = 450
                 ),
-                headline = "Recommended: iPhone Bass, widened",
+                headline = "Recommended: GX Signature Bass, widened",
                 reason = "Headphones can reproduce real bass and width that a phone " +
                     "speaker cannot, so this uses the fuller curve with extra stage width."
             )
             OutputType.SPEAKER -> when {
                 flagship && stereo -> Recommendation(
-                    profile = Presets.IPHONE_WARM.copy(presetName = "Recommended"),
-                    headline = "Recommended: iPhone Warm",
+                    profile = Presets.GX_SIGNATURE_WARM.copy(presetName = "Recommended"),
+                    headline = "Recommended: GX Signature Warm",
                     reason = "Your ${scan.model} has stereo flagship speakers that can handle " +
-                        "+3 dB bass warmth without distortion, so this is the full iPhone-style curve."
+                        "+3 dB bass warmth without distortion, so this is the full premium flagship-style warm curve."
                 )
                 stereo -> Recommendation(
-                    profile = Presets.IPHONE_WARM.copy(
+                    profile = Presets.GX_SIGNATURE_WARM.copy(
                         presetName = "Recommended", bassBoost = 250, virtualizer = 200
                     ),
-                    headline = "Recommended: iPhone Warm, gentler bass",
-                    reason = "Your stereo speakers get the warm iPhone curve with bass eased " +
+                    headline = "Recommended: GX Signature Warm, gentler bass",
+                    reason = "Your stereo speakers get the GX Signature warm curve with bass eased " +
                         "back a little to stay clean at high volume."
                 )
                 else -> Recommendation(
@@ -68,10 +68,10 @@ object Recommend {
                 )
             }
             OutputType.OTHER -> Recommendation(
-                profile = Presets.IPHONE_WARM.copy(
+                profile = Presets.GX_SIGNATURE_WARM.copy(
                     presetName = "Recommended", bassBoost = 200
                 ),
-                headline = "Recommended: iPhone Warm (safe)",
+                headline = "Recommended: GX Signature Warm (safe)",
                 reason = "This output is unknown, so this is the safe warm curve with " +
                     "conservative bass until you tune it by ear."
             )

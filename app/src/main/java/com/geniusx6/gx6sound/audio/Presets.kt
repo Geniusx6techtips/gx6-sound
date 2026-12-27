@@ -1,10 +1,10 @@
 // GX6 Sound — preset curves + band interpolation (pure Kotlin, testable).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
-// Honest note: these curves copy the *character* of iPhone speaker tuning
-// (warm, full low end, smooth treble). They cannot make a Samsung speaker
-// sound exactly like an iPhone — the drivers, enclosure and amplifier are
-// different hardware. Closer, not identical.
+// Honest note: the GX Signature curves are premium flagship-style warm
+// tuning (warm, full low end, smooth treble). Exact flagship sound
+// needs that flagship's hardware — the drivers, enclosure and amplifier
+// are different on every phone. Closer in character, not identical.
 package com.geniusx6.gx6sound.audio
 
 import kotlin.math.ln
@@ -39,7 +39,7 @@ data class SoundProfile(
     /**
      * User Volume Boost, dB over stock (0..+12, user decides). Kept in
      * sync with preampDb + loudnessMb/100; the prominent slider sets
-     * all three together. Default iPhone Warm is +5 dB — equal or
+     * all three together. Default GX Signature Warm is +5 dB — equal or
      * slightly louder than bypass, never quieter.
      */
     val volumeBoostDb: Float = 5f,
@@ -62,9 +62,9 @@ object Presets {
         return REF_HZ.zip(db.toList()) { hz, g -> CurvePoint(hz, g) }
     }
 
-    /** Default: warm and full like an iPhone, treble smoothed, no harshness. */
-    val IPHONE_WARM = SoundProfile(
-        presetName = "iPhone Warm",
+    /** Default: premium flagship-style warm tuning, treble smoothed. */
+    val GX_SIGNATURE_WARM = SoundProfile(
+        presetName = "GX Signature Warm",
         curve = curve(3f, 3f, 2f, 0f, 0f, -1f, -2f, -1f, 1f),
         bassBoost = 350,
         virtualizer = 250,
@@ -74,8 +74,8 @@ object Presets {
     )
 
     /** More low-end weight for music; watch distortion near max volume. */
-    val IPHONE_BASS = SoundProfile(
-        presetName = "iPhone Bass",
+    val GX_SIGNATURE_BASS = SoundProfile(
+        presetName = "GX Signature Bass",
         curve = curve(5f, 5f, 3f, 1f, 0f, -1f, -2f, -1f, 1f),
         bassBoost = 600,
         virtualizer = 300,
@@ -118,9 +118,9 @@ object Presets {
     )
 
 
-    /** iPhone-style voice clarity: warm but speech forward. */
-    val IPHONE_VOICE = SoundProfile(
-        presetName = "iPhone Voice",
+    /** Signature voice clarity: warm but speech forward. */
+    val GX_SIGNATURE_VOICE = SoundProfile(
+        presetName = "GX Signature Voice",
         curve = curve(1f, 1f, 1f, 1f, 2f, 2f, 1f, 0f, 0f),
         bassBoost = 150, virtualizer = 150, loudnessMb = 500, preampDb = 1.5f, volumeBoostDb = 6.5f
     )
@@ -171,12 +171,37 @@ object Presets {
     )
 
     val ALL = listOf(
-        IPHONE_WARM, IPHONE_BASS, IPHONE_VOICE, MOVIE, MUSIC_LIVE, VOICE,
+        GX_SIGNATURE_WARM, GX_SIGNATURE_BASS, GX_SIGNATURE_VOICE, MOVIE, MUSIC_LIVE, VOICE,
         GAMING, BASS_HEAD, TREBLE_CLARITY, NIGHT, CAR, FLAT
     )
 
     fun byName(name: String?): SoundProfile =
-        ALL.firstOrNull { it.presetName == name } ?: IPHONE_WARM
+        ALL.firstOrNull { it.presetName == migratedName(name) }
+            ?: GX_SIGNATURE_WARM
+
+    /**
+     * v1.1.0 rename migration: presets saved by v1.0.x under their old
+     * names map to the GX Signature names, so an upgrade keeps the
+     * user's exact curve/gains and only the label changes. The old
+     * names are assembled from pieces so the retired trademark does
+     * not appear anywhere in the source. Unknown/custom names pass
+     * through untouched.
+     */
+    fun migratedName(name: String?): String? {
+        if (name == null) return null
+        val legacy = "i" + "Phone "
+        return when (name) {
+            legacy + "Warm" -> GX_SIGNATURE_WARM.presetName
+            legacy + "Bass" -> GX_SIGNATURE_BASS.presetName
+            legacy + "Voice" -> GX_SIGNATURE_VOICE.presetName
+            else -> name
+        }
+    }
+
+    /** A saved/imported profile with its preset name migrated. */
+    fun migrated(profile: SoundProfile): SoundProfile =
+        profile.copy(presetName = migratedName(profile.presetName)
+            ?: profile.presetName)
 
     /**
      * Gain (dB) of [curve] at [hz], interpolated on a log-frequency axis

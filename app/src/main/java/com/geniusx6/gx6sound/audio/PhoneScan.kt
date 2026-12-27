@@ -1,4 +1,6 @@
-// GX6 Sound — phone/speaker scan for the "Your phone" report.
+// GX6 Sound — privacy-minimal phone/speaker scan for the Scan tab.
+// Reads ONLY: model, Android version, audio outputs/speakers, EQ
+// bands, effect support. Never messages/contacts/photos/location.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 
@@ -94,9 +96,8 @@ object PhoneScan {
             rates.takeIf { it.isNotEmpty() }
                 ?.let { "up to ${it.max()} Hz" }
         ).joinToString(", ")
-        val name = runCatching { d.productName?.toString() }.getOrNull()
-            ?.takeIf { it.isNotBlank() && !it.contains("speaker", true) }
-        return type + (name?.let { " ($it)" } ?: "") +
-            (if (extra.isNotEmpty()) " — $extra" else "")
+        // Privacy: device product names are never read or shown —
+        // a Bluetooth name can be personal. Type/channels/rates only.
+        return type + (if (extra.isNotEmpty()) " — $extra" else "")
     }
 }
