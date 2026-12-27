@@ -10,7 +10,7 @@ object PresetShare {
         }
         val name = profile.presetName.replace("\"", "'")
         return """
-            {"gx6sound":1,"name":"$name","curveDb":[$gains],"bassBoost":${profile.bassBoost},"virtualizer":${profile.virtualizer},"loudnessMb":${profile.loudnessMb},"preampDb":${profile.preampDb},"limiterOn":${profile.limiterOn},"limiterStrength":${profile.limiterStrength},"balance":${profile.balance},"volumeLinkedBass":${profile.volumeLinkedBass}}
+            {"gx6sound":1,"name":"$name","curveDb":[$gains],"bassBoost":${profile.bassBoost},"virtualizer":${profile.virtualizer},"loudnessMb":${profile.loudnessMb},"preampDb":${profile.preampDb},"limiterOn":${profile.limiterOn},"limiterStrength":${profile.limiterStrength},"balance":${profile.balance},"volumeLinkedBass":${profile.volumeLinkedBass},"volumeBoostDb":${profile.volumeBoostDb}}
         """.trimIndent()
     }
 
@@ -44,7 +44,11 @@ object PresetShare {
             limiterOn = boolField("limiterOn", true),
             limiterStrength = intField("limiterStrength", 50).coerceIn(0, 100),
             balance = intField("balance", 0).coerceIn(-50, 50),
-            volumeLinkedBass = boolField("volumeLinkedBass", true)
+            volumeLinkedBass = boolField("volumeLinkedBass", true),
+            volumeBoostDb = floatField(
+                "volumeBoostDb",
+                floatField("preampDb", 0f) + intField("loudnessMb", 0) / 100f
+            ).coerceIn(-6f, 12f)
         )
     }
 }

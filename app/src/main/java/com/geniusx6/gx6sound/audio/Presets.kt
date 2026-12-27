@@ -36,6 +36,13 @@ data class SoundProfile(
     val loudnessMb: Int,
     /** Input gain before effects, dB (-12..+6). Negative = headroom. */
     val preampDb: Float = 0f,
+    /**
+     * User Volume Boost, dB over stock (0..+12, user decides). Kept in
+     * sync with preampDb + loudnessMb/100; the prominent slider sets
+     * all three together. Default iPhone Warm is +5 dB — equal or
+     * slightly louder than bypass, never quieter.
+     */
+    val volumeBoostDb: Float = 5f,
     /** Compressor/limiter (DynamicsProcessing) on/off + strength 0..100. */
     val limiterOn: Boolean = true,
     val limiterStrength: Int = 50,
@@ -61,7 +68,9 @@ object Presets {
         curve = curve(3f, 3f, 2f, 0f, 0f, -1f, -2f, -1f, 1f),
         bassBoost = 350,
         virtualizer = 250,
-        loudnessMb = 200
+        loudnessMb = 400,
+        preampDb = 1f,
+        volumeBoostDb = 5f
     )
 
     /** More low-end weight for music; watch distortion near max volume. */
@@ -70,7 +79,9 @@ object Presets {
         curve = curve(5f, 5f, 3f, 1f, 0f, -1f, -2f, -1f, 1f),
         bassBoost = 600,
         virtualizer = 300,
-        loudnessMb = 200
+        loudnessMb = 400,
+        preampDb = 0f,
+        volumeBoostDb = 4f
     )
 
     /** Dialogue clarity + cinematic low end + wider stage. */
@@ -79,7 +90,9 @@ object Presets {
         curve = curve(4f, 3f, 1f, 0f, 1f, 2f, 1f, 0f, 1f),
         bassBoost = 450,
         virtualizer = 600,
-        loudnessMb = 300
+        loudnessMb = 450,
+        preampDb = 1f,
+        volumeBoostDb = 5.5f
     )
 
     /** Speech/podcasts: cut rumble, lift presence, tame sibilance. */
@@ -88,7 +101,9 @@ object Presets {
         curve = curve(-4f, -2f, 0f, 1f, 3f, 3f, 2f, 0f, -2f),
         bassBoost = 0,
         virtualizer = 0,
-        loudnessMb = 300
+        loudnessMb = 500,
+        preampDb = 1.5f,
+        volumeBoostDb = 6.5f
     )
 
     /** No EQ colour at all — enhancements off. The honest reference. */
@@ -97,7 +112,9 @@ object Presets {
         curve = curve(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         bassBoost = 0,
         virtualizer = 0,
-        loudnessMb = 0
+        loudnessMb = 0,
+        volumeBoostDb = 0f,
+        limiterOn = false
     )
 
 
@@ -105,35 +122,35 @@ object Presets {
     val IPHONE_VOICE = SoundProfile(
         presetName = "iPhone Voice",
         curve = curve(1f, 1f, 1f, 1f, 2f, 2f, 1f, 0f, 0f),
-        bassBoost = 150, virtualizer = 150, loudnessMb = 300
+        bassBoost = 150, virtualizer = 150, loudnessMb = 500, preampDb = 1.5f, volumeBoostDb = 6.5f
     )
 
     /** Live music: presence, air, wide stage. */
     val MUSIC_LIVE = SoundProfile(
         presetName = "Music Live",
         curve = curve(3f, 2f, 0f, -1f, 0f, 1f, 2f, 3f, 3f),
-        bassBoost = 300, virtualizer = 550, loudnessMb = 100
+        bassBoost = 300, virtualizer = 550, loudnessMb = 300, preampDb = 1f, volumeBoostDb = 4f
     )
 
     /** Gaming: footsteps/detail up, rumble controlled, wide. */
     val GAMING = SoundProfile(
         presetName = "Gaming",
         curve = curve(2f, 1f, -1f, 0f, 2f, 3f, 3f, 2f, 1f),
-        bassBoost = 250, virtualizer = 700, loudnessMb = 200
+        bassBoost = 250, virtualizer = 700, loudnessMb = 400, preampDb = 1f, volumeBoostDb = 5f
     )
 
     /** Maximum bass for headphones; speaker distortion warning applies. */
     val BASS_HEAD = SoundProfile(
         presetName = "Bass Head",
         curve = curve(7f, 6f, 4f, 1f, -1f, -1f, 0f, 1f, 2f),
-        bassBoost = 850, virtualizer = 300, loudnessMb = 0, preampDb = -3f
+        bassBoost = 850, virtualizer = 300, loudnessMb = 200, preampDb = -2f, volumeBoostDb = 0f
     )
 
     /** Treble clarity for dull recordings / older ears. */
     val TREBLE_CLARITY = SoundProfile(
         presetName = "Treble Clarity",
         curve = curve(-1f, -1f, 0f, 0f, 1f, 2f, 3f, 4f, 4f),
-        bassBoost = 0, virtualizer = 200, loudnessMb = 100
+        bassBoost = 0, virtualizer = 200, loudnessMb = 300, preampDb = 1f, volumeBoostDb = 4f
     )
 
     /** Night: quiet, compressed, no sudden loud peaks, dialogue clear. */
@@ -141,15 +158,16 @@ object Presets {
         presetName = "Night",
         curve = curve(-3f, -2f, 0f, 1f, 2f, 2f, 1f, -1f, -3f),
         bassBoost = 0, virtualizer = 0, loudnessMb = 0,
-        preampDb = -6f, limiterOn = true, limiterStrength = 90
+        preampDb = -6f, volumeBoostDb = -6f, // intentionally quiet
+        limiterOn = true, limiterStrength = 90
     )
 
     /** Car: road-noise fighting bass + presence, compressed. */
     val CAR = SoundProfile(
         presetName = "Car",
         curve = curve(5f, 4f, 2f, 0f, 1f, 2f, 2f, 1f, 0f),
-        bassBoost = 500, virtualizer = 100, loudnessMb = 400,
-        limiterStrength = 70
+        bassBoost = 500, virtualizer = 100, loudnessMb = 500,
+        preampDb = 1f, volumeBoostDb = 6f, limiterStrength = 70
     )
 
     val ALL = listOf(

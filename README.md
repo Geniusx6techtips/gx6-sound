@@ -34,11 +34,23 @@ identical, and we will never claim otherwise.
 - **Unlimited custom presets** with your own names, plus
   **export/import as shareable JSON text** — send a preset to a friend,
   they paste it into Import.
+- **Volume Boost — you decide:** a prominent slider, 0 to +12 dB
+  over stock with plain labels (Normal / Loud / Very loud / Max),
+  default +5 dB so GX6 Sound is equal or slightly louder than
+  bypass, never quieter. Saved per output. Loudness/preamp sliders
+  remain as the advanced view, synced both ways.
+- **Speaker protection:** scales smoothly with BOTH phone media
+  volume and your chosen boost. At low/mid volume you get full bass
+  and full boost; as combined level rises it eases bass boost and
+  the lowest EQ bands, tightens the limiter and caps effective gain
+  so the speaker doesn't distort. The app shows the live state in
+  plain words (Light / Medium / Strong). Headphones/Bluetooth get a
+  gentler curve — your boost stays yours, the limiter only catches
+  clipping peaks.
 - **Deep control:** per-band EQ sliders with dB readouts and a live
   curve graph, bass boost, width/virtualizer, loudness, preamp,
   stereo balance L/R, compressor/limiter toggle + strength
-  (DynamicsProcessing), and volume-linked bass easing near max volume
-  so the speaker stops distorting.
+  (DynamicsProcessing).
 - **Per-output profiles:** speaker, wired, Bluetooth and USB each
   remember their own tuning and recall it automatically.
 - **Big A/B bypass** to hear before/after instantly, a built-in warm
@@ -68,13 +80,14 @@ warm mids, treble smoothed instead of harsh.
 - Turn **off** Samsung Dolby Atmos and Samsung's own equalizer
   (Settings → Sounds and vibration → Sound quality and effects) —
   two tunings stacked fight each other.
-- Bass boost on a small speaker can distort near max volume. The
-  limiter and volume-linked bass easing help; physics still wins at
-  the extreme.
+- Bass boost on a small speaker can distort near max volume.
+  Speaker protection greatly reduces that risk, but cannot guarantee
+  zero distortion on every phone and song at max boost + max volume
+  — physics still wins at the extreme.
 
 ## Install
 
-1. Download `GX6-Sound-v1.0.0.apk`.
+1. Download `GX6-Sound-v1.0.1.apk` (or newer).
 2. Tap it and allow "install unknown apps" for your browser/files app
    if Android asks. Sideloaded apps can show a Play Protect warning —
    that is normal for direct APKs; choose *More details → Install

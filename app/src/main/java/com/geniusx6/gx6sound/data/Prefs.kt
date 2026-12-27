@@ -5,6 +5,7 @@ package com.geniusx6.gx6sound.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.geniusx6.gx6sound.audio.CurvePoint
+import com.geniusx6.gx6sound.audio.GainStaging
 import com.geniusx6.gx6sound.audio.OutputType
 import com.geniusx6.gx6sound.audio.Presets
 import com.geniusx6.gx6sound.audio.SoundProfile
@@ -21,6 +22,37 @@ enum class OutputType(val key: String, val label: String) {
 class Prefs(context: Context) {
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences("gx6sound", Context.MODE_PRIVATE)
+
+    init {
+        migrateGainStagingIfNeeded()
+    }
+
+    /**
+     * One-time v1.0.1 upgrade: v1.0.0 profiles were staged far too
+     * quiet (over-strong compression). Reset only the gain fields of
+     * every saved per-output profile and custom preset to the new
+     * defaults, keeping preset choice, EQ curve, bass/width, balance
+     * and custom preset names/curves. Fresh installs just stamp the
+     * version — their defaults are already the new staging.
+     */
+    private fun migrateGainStagingIfNeeded() {
+        val version = sp.getInt("gain_staging_version", 1)
+        if (version >= GainStaging.VERSION) return
+        OutputType.values().forEach { output ->
+            if (sp.contains("${output.key}_preset")) {
+                saveProfile(output, GainStaging.migrate(loadProfile(output)))
+            }
+        }
+        val customs = listCustomPresets()
+        if (customs.isNotEmpty()) {
+            sp.edit().putString(
+                "custom_presets",
+                customs.map { GainStaging.migrate(it) }
+                    .joinToString("\n") { encodeProfile(it) }
+            ).apply()
+        }
+        sp.edit().putInt("gain_staging_version", GainStaging.VERSION).apply()
+    }
 
     /** Master switch: effects enabled (and service running) or bypassed. */
     var masterOn: Boolean
@@ -56,6 +88,7 @@ class Prefs(context: Context) {
             virtualizer = sp.getInt("${p}_virt", base.virtualizer),
             loudnessMb = sp.getInt("${p}_loud", base.loudnessMb),
             preampDb = sp.getFloat("${p}_preamp", base.preampDb),
+            volumeBoostDb = sp.getFloat("${p}_boost", base.volumeBoostDb),
             limiterOn = sp.getBoolean("${p}_limiter_on", base.limiterOn),
             limiterStrength = sp.getInt("${p}_limiter_strength", base.limiterStrength),
             balance = sp.getInt("${p}_balance", base.balance),
@@ -77,6 +110,7 @@ class Prefs(context: Context) {
             .putInt("${p}_virt", profile.virtualizer)
             .putInt("${p}_loud", profile.loudnessMb)
             .putFloat("${p}_preamp", profile.preampDb)
+            .putFloat("${p}_boost", profile.volumeBoostDb)
             .putBoolean("${p}_limiter_on", profile.limiterOn)
             .putInt("${p}_limiter_strength", profile.limiterStrength)
             .putInt("${p}_balance", profile.balance)
@@ -85,7 +119,7 @@ class Prefs(context: Context) {
     }
 
     // ---- Unlimited custom presets, stored as one line each ----
-    // name|curveCsv|bass|virt|loud|preamp|limiterOn|limiterStrength|balance|volBass
+    // name|curveCsv|bass|virt|loud|preamp|limiterOn|limiterStrength|balance|volBass|volumeBoostDb
 
     fun listCustomPresets(): List<SoundProfile> =
         (sp.getString("custom_presets", "") ?: "")
@@ -116,7 +150,7 @@ class Prefs(context: Context) {
         return listOf(
             safeName, curve, p.bassBoost, p.virtualizer, p.loudnessMb,
             p.preampDb, p.limiterOn, p.limiterStrength, p.balance,
-            p.volumeLinkedBass
+            p.volumeLinkedBass, p.volumeBoostDb
         ).joinToString("|")
     }
 
@@ -135,7 +169,10 @@ class Prefs(context: Context) {
             limiterOn = parts.getOrNull(6)?.toBoolean() ?: true,
             limiterStrength = parts.getOrNull(7)?.toIntOrNull() ?: 50,
             balance = parts.getOrNull(8)?.toIntOrNull() ?: 0,
-            volumeLinkedBass = parts.getOrNull(9)?.toBoolean() ?: true
+            volumeLinkedBass = parts.getOrNull(9)?.toBoolean() ?: true,
+            volumeBoostDb = parts.getOrNull(10)?.toFloatOrNull()
+                ?: (parts.getOrNull(5)?.toFloatOrNull() ?: 0f) +
+                    (parts[4].toIntOrNull() ?: 0) / 100f
         )
     }
 }

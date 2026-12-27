@@ -17,6 +17,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 "$KOTLINC" \
   app/src/main/java/com/geniusx6/gx6sound/audio/Presets.kt \
+  app/src/main/java/com/geniusx6/gx6sound/audio/GainStaging.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/Recommend.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/PresetShare.kt \
   tests/PresetsTest.kt \

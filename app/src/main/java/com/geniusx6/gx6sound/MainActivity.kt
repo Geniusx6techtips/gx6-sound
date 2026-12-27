@@ -28,6 +28,8 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import com.geniusx6.gx6sound.audio.CurvePoint
+import com.geniusx6.gx6sound.audio.GainStaging
+import com.geniusx6.gx6sound.audio.OutputType
 import com.geniusx6.gx6sound.audio.PhoneScan
 import com.geniusx6.gx6sound.audio.PresetShare
 import com.geniusx6.gx6sound.audio.Presets
@@ -67,6 +69,9 @@ class MainActivity : Activity() {
     private var limiterSlider: SeekBar? = null
     private var limiterSwitch: Switch? = null
     private var volBassSwitch: Switch? = null
+    private var boostSlider: SeekBar? = null
+    private lateinit var boostLabel: TextView
+    private lateinit var protectionLabel: TextView
     private var suppressSliderEvents = false
     private var eqBandCount = -1
 
@@ -127,6 +132,9 @@ class MainActivity : Activity() {
         root.addView(statusCard())
         root.addView(spacer(14))
         root.addView(abToggle())
+        root.addView(spacer(18))
+        root.addView(sectionTitle("Volume — you decide"))
+        root.addView(volumeCard())
         root.addView(spacer(18))
         root.addView(sectionTitle("Presets"))
         root.addView(presetRow())
@@ -430,6 +438,68 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Prominent user Volume Boost: 0..+12 dB over stock, user decides.
+     * Speaker protection underneath scales with phone volume + boost
+     * and is shown in plain words, updating live.
+     */
+    private fun volumeCard(): View {
+        val card = card()
+        boostLabel = label("", 20f, Gx.Color.textPrimary, bold = true,
+            gravity = Gravity.START)
+        card.addView(boostLabel)
+        card.addView(spacer(4))
+        card.addView(label(
+            "How much louder than stock GX6 Sound plays. Default +5 dB — " +
+                "equal or slightly louder than bypass, never quieter. " +
+                "Saved separately for speaker, headphones and Bluetooth.",
+            13f, Gx.Color.textSecondary, gravity = Gravity.START))
+        card.addView(spacer(8))
+        boostSlider = SeekBar(this).apply {
+            max = 120 // 0..+12.0 dB in 0.1 dB steps
+            contentDescription = "Volume boost, decibels over stock"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser && !suppressSliderEvents) {
+                        val boostDb = progress / 10f
+                        val (preampDb, loudnessMb) =
+                            GainStaging.boostToGain(boostDb)
+                        // Volume is the user's call — keep their preset
+                        // name/curve, only the gain staging changes.
+                        SoundEngine.setProfile(SoundEngine.profile.copy(
+                            volumeBoostDb = boostDb,
+                            preampDb = preampDb,
+                            loudnessMb = loudnessMb
+                        ))
+                        refresh(rebuildEq = false)
+                    }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        card.addView(boostSlider, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(56)))
+        val scale = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        scale.addView(label("0 dB\nNormal", 12f, Gx.Color.textMuted,
+            gravity = Gravity.START),
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        scale.addView(label("+6 dB\nLoud", 12f, Gx.Color.textMuted),
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        scale.addView(label("+12 dB\nMax", 12f, Gx.Color.textMuted,
+            gravity = Gravity.END),
+            LinearLayout.LayoutParams(0, dp(36), 1f))
+        card.addView(scale)
+        card.addView(spacer(8))
+        protectionLabel = label("", 13f, Gx.Color.textSecondary,
+            gravity = Gravity.START)
+        protectionLabel.setLineSpacing(0f, 1.3f)
+        card.addView(protectionLabel)
+        return card
+    }
+
     private fun enhancementCard(): View {
         val card = card()
         bassSlider = enhancementRow(card, "Bass boost", 1000) { v ->
@@ -438,11 +508,18 @@ class MainActivity : Activity() {
         virtSlider = enhancementRow(card, "Width (virtualizer)", 1000) { v ->
             tweak { it.copy(virtualizer = v) }
         }
-        loudSlider = enhancementRow(card, "Loudness", 600) { v ->
-            tweak { it.copy(loudnessMb = v) }
+        loudSlider = enhancementRow(card, "Loudness (advanced)", 600) { v ->
+            tweak {
+                it.copy(loudnessMb = v,
+                    volumeBoostDb = it.preampDb + v / 100f)
+            }
         }
-        preampSlider = enhancementRow(card, "Preamp (-12..+6 dB)", 36) { v ->
-            tweak { it.copy(preampDb = -12f + v / 2f) }
+        preampSlider = enhancementRow(card, "Preamp (advanced)", 36) { v ->
+            tweak {
+                val preampDb = -12f + v / 2f
+                it.copy(preampDb = preampDb,
+                    volumeBoostDb = preampDb + it.loudnessMb / 100f)
+            }
         }
         balanceSlider = enhancementRow(card, "Balance L ↔ R", 100) { v ->
             tweak { it.copy(balance = v - 50) }
@@ -459,9 +536,13 @@ class MainActivity : Activity() {
         card.addView(spacer(4))
         card.addView(
             label(
-                "Preamp and balance run through the compressor stage, so they need " +
-                    "DynamicsProcessing (shown in Status). A gentle limiter catches peaks so bass boost distorts less. " +
-                    "Still, near max volume a phone speaker will strain — that is physics, not a bug.",
+                "Loudness and Preamp above are the advanced view of the Volume " +
+                    "Boost slider — moving any of them moves the others. Balance runs " +
+                    "through the compressor stage (DynamicsProcessing, shown in Status). " +
+                    "Speaker protection eases bass and tightens the limiter as phone " +
+                    "volume + boost rise, which greatly reduces distortion — but no " +
+                    "app can guarantee zero distortion on every phone and song at " +
+                    "max boost + max volume.",
                 12f, Gx.Color.textMuted, gravity = Gravity.START
             )
         )
@@ -632,6 +713,34 @@ class MainActivity : Activity() {
             chipView.setChipState(name == SoundEngine.profile.presetName)
         }
         suppressSliderEvents = true
+        val boostDb = SoundEngine.profile.volumeBoostDb
+        boostSlider?.progress =
+            (boostDb.coerceIn(0f, 12f) * 10).toInt()
+        if (::boostLabel.isInitialized) {
+            boostLabel.text = "Volume boost  " +
+                String.format("+%.1f dB", boostDb.coerceAtLeast(0f)) +
+                "  ·  " + GainStaging.boostLabel(boostDb)
+        }
+        if (::protectionLabel.isInitialized) {
+            val prot = SoundEngine.protection
+            val volPct = (SoundEngine.volumeFraction * 100).toInt()
+            protectionLabel.text = if (SoundEngine.output == OutputType.SPEAKER) {
+                "Speaker protection: ${prot.levelLabel} — phone volume " +
+                    "$volPct%, boost " +
+                    String.format("+%.1f dB", boostDb.coerceAtLeast(0f)) +
+                    ". " + when (prot.levelLabel) {
+                        "Strong" -> "Bass eased and gain capped so the " +
+                            "speaker doesn't distort at this volume."
+                        "Medium" -> "Bass easing in gently to stay clean " +
+                            "as volume rises."
+                        else -> "Full bass and full boost allowed at " +
+                            "this volume."
+                    }
+            } else {
+                "Headphone protection: ${prot.levelLabel} — your boost " +
+                    "stays yours; the limiter only catches clipping peaks."
+            }
+        }
         bassSlider?.progress = SoundEngine.profile.bassBoost
         virtSlider?.progress = SoundEngine.profile.virtualizer
         loudSlider?.progress = SoundEngine.profile.loudnessMb

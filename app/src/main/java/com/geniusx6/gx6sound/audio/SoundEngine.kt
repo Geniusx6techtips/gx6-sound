@@ -64,6 +64,12 @@ object SoundEngine {
         private set
     var masterOn: Boolean = true
         private set
+    /** Live speaker-protection state for the UI (plain-words label). */
+    var protection: Protection = GainStaging.protection(true, 0f, 5f, 50)
+        private set
+    /** Phone media volume 0..1, for the protection display. */
+    var volumeFraction: Float = 0f
+        private set
 
     private var prefs: Prefs? = null
     private var audioManager: AudioManager? = null
@@ -154,8 +160,9 @@ object SoundEngine {
         } catch (e: Exception) {
             errors += "Loudness refused (${e.javaClass.simpleName})"
         }
-        // Gentle limiter (API 28+): catches bass-boost peaks before they
-        // distort the small speaker. Conservative on purpose.
+        // Gentle compressor + peak-catcher limiter (API 28+), staged by
+        // GainStaging so GX6 is never quieter than bypass; speaker
+        // protection tightens it smoothly at high volume + boost.
         if (Build.VERSION.SDK_INT >= 28) {
             try {
                 val config = DynamicsProcessing.Config.Builder(
@@ -182,22 +189,38 @@ object SoundEngine {
         )
     }
 
-    /** 1.0 normally; eases toward 0.4 as volume passes 85% (if enabled). */
-    private fun bassScaleForVolume(): Float {
-        if (!profile.volumeLinkedBass) return 1f
-        val am = audioManager ?: return 1f
+    /** Phone media volume as 0..1 (0 if unknown). */
+    private fun readVolumeFraction(): Float {
+        val am = audioManager ?: return 0f
         val max = runCatching { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
             .getOrDefault(0)
-        if (max <= 0) return 1f
-        val vol = runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }
-            .getOrDefault(0).toFloat() / max
-        return if (vol <= 0.85f) 1f
-        else 1f - ((vol - 0.85f) / 0.15f).coerceIn(0f, 1f) * 0.6f
+        if (max <= 0) return 0f
+        return (runCatching { am.getStreamVolume(AudioManager.STREAM_MUSIC) }
+            .getOrDefault(0).toFloat() / max).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Recompute speaker protection from phone volume + chosen boost.
+     * Smooth by construction (see GainStaging.protection): riding the
+     * volume buttons eases bass/limiter/cap gradually, no pumping.
+     */
+    private fun refreshProtection() {
+        volumeFraction = readVolumeFraction()
+        protection = GainStaging.protection(
+            speakerOutput = output == OutputType.SPEAKER,
+            volumeFraction = volumeFraction,
+            boostDb = profile.volumeBoostDb,
+            limiterStrength = profile.limiterStrength
+        )
     }
 
     private fun applyProfile() {
         val s = status
-        val bassScale = bassScaleForVolume()
+        refreshProtection()
+        // The bass-easing toggle controls bass/low-EQ easing only;
+        // limiter tightening + gain cap (speaker protection) stay on.
+        val bassScale = if (profile.volumeLinkedBass) protection.bassScale else 1f
+        val lowEqScale = if (profile.volumeLinkedBass) protection.lowEqScale else 1f
         try {
             equalizer?.let { eq ->
                 val gains = Presets.gainsForBands(
@@ -206,7 +229,7 @@ object SoundEngine {
                 gains.forEachIndexed { i, db ->
                     // Low bands ease off near max volume (distortion guard).
                     val adjusted = if (s.bandCentreHz[i] < 300f && db > 0) {
-                        db * bassScale
+                        db * lowEqScale
                     } else db
                     eq.setBandLevel(i.toShort(), (adjusted * 100).toInt().toShort())
                 }
@@ -218,40 +241,39 @@ object SoundEngine {
             )
         }
         runCatching { virtualizer?.setStrength(profile.virtualizer.coerceIn(0, 1000).toShort()) }
-        runCatching { loudness?.setTargetGain(profile.loudnessMb.coerceIn(0, 600)) }
+        val (_, effectiveLoudnessMb) = GainStaging.effectiveGain(profile, protection)
+        runCatching { loudness?.setTargetGain(effectiveLoudnessMb.coerceIn(0, 600)) }
         applyDynamics()
         applyEnabled()
     }
 
     private fun limiterFor(strength: Int): DynamicsProcessing.Limiter {
         val enabled = profile.limiterOn
-        // Strength 0..100 -> threshold -1..-9 dB, ratio 4..20.
-        val t = strength.coerceIn(0, 100) / 100f
+        val base = GainStaging.limiter(strength)
+        // Protection tightens threshold/ratio as combined level rises.
         return DynamicsProcessing.Limiter(
             true, enabled, 0,
-            1f,                 // attack ms
-            60f,                // release ms
-            4f + 16f * t,       // ratio
-            -1f - 8f * t,       // threshold dB
-            0f                  // post gain dB
+            1f,                             // attack ms
+            60f,                            // release ms
+            protection.limiterRatio,
+            protection.limiterThresholdDb,
+            base.postGainDb
         )
     }
 
     private fun mbcFor(strength: Int): DynamicsProcessing.Mbc {
         val enabled = profile.limiterOn
-        val t = strength.coerceIn(0, 100) / 100f
-        val ratio = 1f + 3f * t
-        val threshold = -12f - 18f * t
+        val settings = GainStaging.mbc(strength)
         fun band(cutoff: Float) = DynamicsProcessing.MbcBand(
             true, cutoff,
             5f,          // attack ms
             80f,         // release ms
-            ratio, threshold,
+            settings.ratio, settings.thresholdDb,
             6f,          // knee width dB
             -60f,        // noise gate threshold
             1f,          // expander ratio (off)
             0f,          // pre gain
-            2f * t       // gentle makeup gain
+            settings.makeupDb
         )
         return DynamicsProcessing.Mbc(true, enabled, 3).apply {
             setBand(0, band(250f))
@@ -269,8 +291,10 @@ object SoundEngine {
             dp.setLimiterAllChannelsTo(limiterFor(profile.limiterStrength))
             // Balance: attenuate the opposite channel (never boost past 0).
             val bal = profile.balance.coerceIn(-50, 50) / 50f // -1..1
-            val leftDb = profile.preampDb + if (bal > 0) -12f * bal else 0f
-            val rightDb = profile.preampDb + if (bal < 0) 12f * bal else 0f
+            val (effectivePreampDb, _) =
+                GainStaging.effectiveGain(profile, protection)
+            val leftDb = effectivePreampDb + if (bal > 0) -12f * bal else 0f
+            val rightDb = effectivePreampDb + if (bal < 0) 12f * bal else 0f
             dp.setInputGainbyChannel(0, leftDb)
             dp.setInputGainbyChannel(1, rightDb)
         }
@@ -281,7 +305,10 @@ object SoundEngine {
         runCatching { equalizer?.enabled = on }
         runCatching { bassBoost?.enabled = on && profile.bassBoost > 0 }
         runCatching { virtualizer?.enabled = on && profile.virtualizer > 0 }
-        runCatching { loudness?.enabled = on && profile.loudnessMb > 0 }
+        runCatching {
+            loudness?.enabled = on &&
+                GainStaging.effectiveGain(profile, protection).second > 0
+        }
         runCatching { dynamics?.enabled = on }
     }
 
@@ -347,6 +374,7 @@ object SoundEngine {
         val observer = object : ContentObserver(main) {
             override fun onChange(selfChange: Boolean) {
                 synchronized(this@SoundEngine) { applyProfile() }
+                notifyListeners()
             }
         }
         volumeObserver = observer
