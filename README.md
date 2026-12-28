@@ -6,7 +6,8 @@ Premium flagship-style warm tuning for Android speakers — built to be
 the best free equaliser app, with every feature unlocked for everyone.
 
 **Created by GeniusX6 (Adhip Pandey) — free, unlimited.** No account,
-no ads, no subscriptions, no feature locks, nothing leaves your phone.
+no ads, no subscriptions, no feature locks, no tracking. Internet is
+used only to check GitHub for updates (see Privacy below).
 
 ## Honest promise
 
@@ -17,7 +18,7 @@ are different on every phone, and no app can change physics. Closer
 in character, honestly — not identical, and we will never claim
 otherwise.
 
-## Modern tabbed app (v1.1.0)
+## Modern tabbed app + in-app updates (v1.2.0)
 
 - **Home** — big power/A-B bypass, Volume Boost, live speaker
   protection state, current output, recommendation, test sound,
@@ -29,7 +30,19 @@ otherwise.
   bass / width / balance / compressor controls.
 - **Scan** — phone/speaker report, recommendation, rescan, and the
   privacy card.
-- **Settings** — privacy, backup/restore, hearing safety, about.
+- **Settings** — privacy, backup/restore, hearing safety, updates
+  (Check for updates + What's new / Changelog), about.
+
+**In-app updates (v1.2.0):** GX6 Sound checks GitHub Releases in the
+background at most once every 6 hours (never blocking your music)
+and prompts with the new version and changelog summary when one is
+out — **Download & install** or **Later**. Settings → Updates has a
+manual **Check for updates** (shows your current version) and the
+in-app changelog. The update downloads inside the app, then Android
+asks you to tap Install once (sideloaded apps can't install
+silently). Same package and signing key, so your saved settings and
+presets are kept. Offline or rate-limited checks fail quietly in the
+background and say so plainly on a manual check.
 
 State is preserved across tabs, labels are accessibility-friendly,
 and a 3-step guide runs on first launch (replayable in Settings).
@@ -39,11 +52,16 @@ and a 3-step guide runs on first launch (replayable in Settings).
 The scan reads **only** what tuning needs: phone model, Android
 version, audio outputs/speakers, EQ bands, and which audio effects
 your phone supports. It never reads messages, contacts, photos,
-location or files. The app declares just five permissions
-(`MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE`,
-`FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`,
-`RECEIVE_BOOT_COMPLETED`) — no internet permission at all, so nothing
-can leave your phone. No account, no ads, no tracking.
+location or files, and your audio is never scanned or sent anywhere.
+The app declares seven permissions (`INTERNET`,
+`REQUEST_INSTALL_PACKAGES`, `MODIFY_AUDIO_SETTINGS`,
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
+`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`). Internet is used
+**only** to check GitHub Releases for a newer GX6 Sound and download
+it if you tap Download & install; `REQUEST_INSTALL_PACKAGES` lets
+Android show its install prompt for that download (you still tap
+Install once, and can revoke it in Android Settings). No account, no
+ads, no tracking or analytics.
 
 ## What it does
 
@@ -120,12 +138,16 @@ low end, warm mids, treble smoothed instead of harsh.
   zero distortion on every phone and song at max boost + max volume
   — physics still wins at the extreme.
 
-## Install
+## Download / install / update
 
-1. Download `GX6-Sound-v1.1.0.apk` (or newer). Upgrading from
-   v1.0.x: install over the top — same signing key, and your saved
-   settings/presets migrate automatically (preset names updated to
-   GX Signature Warm/Bass/Voice, same curves).
+Latest release: https://github.com/Geniusx6techtips/gx6-sound/releases/latest
+
+1. Download `GX6-Sound-v1.2.0.apk` (or newer) and verify it against
+   `SHA256SUMS.txt` from the same release. Upgrading from v1.0.x /
+   v1.1.0: install over the top — same signing key, and your saved
+   settings/presets are kept (preset names updated to GX Signature
+   Warm/Bass/Voice, same curves). From v1.2.0 on, updates can also
+   arrive in-app (above) — the manual download always works too.
 2. Tap it and allow "install unknown apps" for your browser/files app
    if Android asks. Sideloaded apps can show a Play Protect warning —
    that is normal for direct APKs; choose *More details → Install
@@ -143,7 +165,9 @@ Native Kotlin, zero dependencies. `./build-apk.sh` builds a
 debug-signed APK and, when the owner's private release keystore is
 present in `release-keystore/` (gitignored, never commit — see
 SIGNING.md), the release-signed APK. `./tests/run-tests.sh` runs the
-pure-JVM preset/recommendation/share/backup/privacy/tab tests.
+pure-JVM preset/recommendation/share/backup/privacy/tab/updater
+tests. Publishing a new version (so installed apps see it in-app):
+see `RELEASING.md`.
 
 ## Licence
 

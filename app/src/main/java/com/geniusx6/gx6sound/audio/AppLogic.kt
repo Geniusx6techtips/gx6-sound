@@ -36,6 +36,8 @@ object PrivacyInfo {
 
     /** Every permission GX6 Sound declares. Nothing else. */
     val PERMISSIONS = listOf(
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
@@ -62,9 +64,11 @@ object PrivacyInfo {
             "Android version, audio outputs/speakers, equaliser bands " +
             "and which audio effects your phone supports.\n\n" +
             "It never reads messages, contacts, photos, location or " +
-            "files. Nothing leaves your phone — the app has no internet " +
-            "permission at all. No account, no ads, no tracking, " +
-            "free and unlimited."
+            "files, and your audio is never scanned or sent anywhere. " +
+            "Internet is used only to check GitHub for GX6 Sound " +
+            "updates and download one if you tap Download & install. " +
+            "No account, no ads, no tracking or analytics, free and " +
+            "unlimited."
 }
 
 /** Hearing-safety + low-latency rules shared by UI and engine. */

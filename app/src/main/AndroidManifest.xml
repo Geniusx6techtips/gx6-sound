@@ -5,9 +5,16 @@
 
     <uses-feature android:name="android.hardware.audio.output" android:required="false" />
 
-    <!-- Privacy-minimal: only what tuning needs. No internet, no
-         contacts, no messages, no location, no photos, no Bluetooth
-         permission — nothing leaves the phone. -->
+    <!-- Privacy-minimal: only what tuning needs, plus the updater.
+         INTERNET is used only to check GitHub Releases for a newer
+         GX6 Sound and download it — no tracking, analytics or
+         account, and no audio/messages/contacts are scanned.
+         REQUEST_INSTALL_PACKAGES lets Android show its install
+         prompt for a downloaded update; the user still taps Install
+         once and can revoke this in Android Settings. No contacts,
+         messages, location, photos or Bluetooth permission. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -19,6 +26,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:theme="@style/Theme.GX6Sound">
 
@@ -63,6 +71,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <!-- Serves the downloaded update APK to Android's installer.
+             Not exported; the install intent grants read access to
+             that one file only. -->
+        <provider
+            android:name=".update.ApkProvider"
+            android:authorities="com.geniusx6.gx6sound.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Restart after reboot AND after an app update, so effects
              never silently die on upgrade. -->

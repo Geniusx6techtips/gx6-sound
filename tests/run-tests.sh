@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GX6 Sound — run the pure-JVM colour/SDK tests.
+# GX6 Sound — run the pure-JVM preset/privacy/updater tests.
 # Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence
 #
 # Uses the workspace toolchains when present; override with
@@ -22,6 +22,7 @@ trap 'rm -rf "$OUT"' EXIT
   app/src/main/java/com/geniusx6/gx6sound/audio/PresetShare.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/AppLogic.kt \
   app/src/main/java/com/geniusx6/gx6sound/audio/Backup.kt \
+  app/src/main/java/com/geniusx6/gx6sound/update/UpdateLogic.kt \
   tests/PresetsTest.kt \
   -include-runtime -d "$OUT/tests.jar"
 

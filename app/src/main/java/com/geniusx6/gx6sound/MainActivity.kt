@@ -1,5 +1,8 @@
 // GX6 Sound — main screen: bottom-nav tabs (Home, Presets, Equaliser,
-// Scan, Settings) over the global-effects engine.
+// Scan, Settings) over the global-effects engine. v1.2.0 adds an
+// in-app updater that checks GitHub Releases in the background
+// (throttled, never blocking EQ/audio) and can download + hand an
+// update to Android's installer.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Premium flagship-style warm tuning. Honest promise, said plainly in
@@ -11,10 +14,14 @@ package com.geniusx6.gx6sound
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.provider.Settings
 import android.text.SpannableString
@@ -26,6 +33,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
@@ -50,6 +58,14 @@ import com.geniusx6.gx6sound.audio.SoundService
 import com.geniusx6.gx6sound.audio.TabState
 import com.geniusx6.gx6sound.audio.TestTone
 import com.geniusx6.gx6sound.data.Prefs
+import com.geniusx6.gx6sound.update.ApkProvider
+import com.geniusx6.gx6sound.update.ChangelogInfo
+import com.geniusx6.gx6sound.update.ReleaseInfo
+import com.geniusx6.gx6sound.update.UpdateCheck
+import com.geniusx6.gx6sound.update.UpdateLogic
+import com.geniusx6.gx6sound.update.Updater
+import java.io.File
+import java.util.concurrent.Executors
 import com.geniusx6.gx6sound.ui.EqCurveView
 import com.geniusx6.gx6sound.ui.Gx
 import com.geniusx6.gx6sound.ui.chip
@@ -96,6 +112,21 @@ class MainActivity : Activity() {
 
     private val engineListener: () -> Unit = { refresh(rebuildEq = true) }
 
+    // v1.2.0 updater state. Separate thread so a slow check/download
+    // never blocks EQ, audio or the UI.
+    private val main = Handler(Looper.getMainLooper())
+    private val updateIo = Executors.newSingleThreadExecutor()
+    private var updateBusy = false
+    private var updateDialogShowing = false
+    private var guideShowing = false
+    private var pendingUpdatePrompt: ReleaseInfo? = null
+    @Volatile private var downloadCancelled = false
+    private var pendingInstallFile: File? = null
+    private var awaitingInstallPermission = false
+    private var updateStatusText = ""
+    private var updateStatusView: TextView? = null
+    private var updateCheckButton: Button? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
@@ -113,6 +144,10 @@ class MainActivity : Activity() {
         runScan()
         refresh(rebuildEq = true)
         if (!prefs.firstRunGuideSeen) showFirstRunGuide()
+        // Background update check a moment after launch: throttled to
+        // once per 6 hours, silent unless a newer version is found,
+        // and never in the way of tuning.
+        main.postDelayed({ backgroundUpdateCheck() }, 2_500)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -124,6 +159,36 @@ class MainActivity : Activity() {
         super.onResume()
         SoundEngine.addListener(engineListener)
         refresh(rebuildEq = false)
+        // Back from Android's "install unknown apps" screen: if the
+        // update APK is already downloaded, go straight to the
+        // installer — no second download.
+        if (awaitingInstallPermission) {
+            awaitingInstallPermission = false
+            val file = pendingInstallFile
+            if (file != null && file.isFile && canInstallPackages()) {
+                pendingInstallFile = null
+                setUpdateStatus(
+                    "Android's installer is open — tap Install to finish " +
+                        "updating. Your settings and presets are kept."
+                )
+                launchInstaller(file)
+            } else if (file != null) {
+                setUpdateStatus(
+                    "Update downloaded, but Android still needs your OK " +
+                        "to let GX6 Sound install it. Tap \u201cCheck for " +
+                        "updates\u201d and try again when you're ready."
+                )
+                Toast.makeText(this,
+                    "Install not allowed yet, so the update was not installed.",
+                    Toast.LENGTH_LONG).show()
+            }
+        } else if (pendingUpdatePrompt != null && !guideShowing) {
+            val release = pendingUpdatePrompt
+            pendingUpdatePrompt = null
+            if (release != null) {
+                main.postDelayed({ showUpdatePrompt(release) }, 600)
+            }
+        }
     }
 
     override fun onPause() {
@@ -133,6 +198,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         TestTone.stop()
+        updateIo.shutdownNow()
         super.onDestroy()
     }
 
@@ -895,6 +961,9 @@ class MainActivity : Activity() {
         body.addView(sectionTitle("GENERAL"))
         body.addView(generalCard())
         body.addView(spacer(18))
+        body.addView(sectionTitle("UPDATES"))
+        body.addView(updatesCard())
+        body.addView(spacer(18))
         body.addView(sectionTitle("ABOUT"))
         body.addView(aboutCard())
         return body
@@ -1021,7 +1090,7 @@ class MainActivity : Activity() {
 
     private fun aboutCard(): View {
         val card = card()
-        card.addView(label("GX6 Sound v1.1.0", 16f, Gx.Color.textPrimary,
+        card.addView(label("GX6 Sound v${currentVersion()}", 16f, Gx.Color.textPrimary,
             bold = true, gravity = Gravity.START))
         card.addView(spacer(6))
         card.addView(label(
@@ -1040,17 +1109,372 @@ class MainActivity : Activity() {
             13f, Gx.Color.textSecondary, gravity = Gravity.START).apply {
             setLineSpacing(0f, 1.35f)
         })
+        card.addView(spacer(12))
+        card.addView(primaryButton("What's new / Changelog",
+            "Show the GX6 Sound changelog") { showChangelog() })
         return card
+    }
+
+    private fun updatesCard(): View {
+        val card = card()
+        card.addView(label("GX6 Sound v${currentVersion()}", 16f,
+            Gx.Color.textPrimary, bold = true, gravity = Gravity.START))
+        card.addView(spacer(6))
+        card.addView(label(
+            "GX6 Sound checks GitHub Releases for a newer version in " +
+                "the background (at most once every 6 hours) and tells " +
+                "you here if one is found. Updates download inside the " +
+                "app; Android then asks you to tap Install once. Your " +
+                "saved settings and presets are kept.\n\n" +
+                "Internet is used only to check GitHub for updates — " +
+                "no tracking, analytics or account, and no audio, " +
+                "messages or contacts are ever scanned.",
+            13f, Gx.Color.textSecondary, gravity = Gravity.START).apply {
+            setLineSpacing(0f, 1.35f)
+        })
+        val status = label(updateStatusText, 13f, Gx.Color.textPrimary,
+            gravity = Gravity.START).apply {
+            setPadding(0, dp(10), 0, 0)
+            setLineSpacing(0f, 1.3f)
+            visibility = if (updateStatusText.isBlank()) View.GONE
+                else View.VISIBLE
+        }
+        updateStatusView = status
+        card.addView(status)
+        card.addView(spacer(12))
+        val checkButton = primaryButton("Check for updates",
+            "Check GitHub for a newer GX6 Sound") { manualUpdateCheck() }
+        checkButton.isEnabled = !updateBusy
+        updateCheckButton = checkButton
+        card.addView(checkButton)
+        card.addView(spacer(10))
+        card.addView(primaryButton("What's new / Changelog",
+            "Show the GX6 Sound changelog") { showChangelog() })
+        return card
+    }
+
+    private fun showChangelog() {
+        AlertDialog.Builder(this)
+            .setTitle("What's new — GX6 Sound")
+            .setMessage(ChangelogInfo.text())
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    // ------------------------------------------------- in-app updater
+
+    private fun currentVersion(): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName
+            ?.takeIf { it.isNotBlank() } ?: FALLBACK_VERSION
+    } catch (e: Exception) {
+        FALLBACK_VERSION
+    }
+
+    private fun setUpdateStatus(text: String) {
+        updateStatusText = text
+        updateStatusView?.apply {
+            this.text = text
+            visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        }
+    }
+
+    // Background check on launch: throttled, completely silent
+    // unless a newer version is found. Never delays EQ/audio.
+    private fun backgroundUpdateCheck() {
+        if (updateBusy || updateDialogShowing) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.lastUpdateCheckMs < UPDATE_CHECK_INTERVAL_MS) return
+        updateBusy = true
+        updateIo.execute {
+            val result = Updater.checkLatest(currentVersion())
+            main.post {
+                updateBusy = false
+                if (isFinishing || isDestroyed) return@post
+                when (result) {
+                    is UpdateCheck.Ok -> {
+                        prefs.lastUpdateCheckMs = System.currentTimeMillis()
+                        val release = result.release
+                        if (UpdateLogic.isNewer(release.version, currentVersion()) &&
+                            release.apk != null &&
+                            release.version != prefs.dismissedUpdateVersion
+                        ) {
+                            if (guideShowing) pendingUpdatePrompt = release
+                            else showUpdatePrompt(release)
+                        }
+                    }
+                    is UpdateCheck.Err -> {
+                        // Silent in the background. Rate-limiting still
+                        // stamps the throttle so we back off properly.
+                        if (result.rateLimited) {
+                            prefs.lastUpdateCheckMs = System.currentTimeMillis()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Manual check from Settings: bypasses the throttle and the
+    // "Later" dismissal, and always reports a result.
+    private fun manualUpdateCheck() {
+        if (updateBusy) return
+        updateBusy = true
+        updateCheckButton?.isEnabled = false
+        setUpdateStatus("Checking for updates\u2026")
+        updateIo.execute {
+            val result = Updater.checkLatest(currentVersion())
+            main.post {
+                updateBusy = false
+                updateCheckButton?.isEnabled = true
+                if (isFinishing || isDestroyed) return@post
+                when (result) {
+                    is UpdateCheck.Ok -> {
+                        prefs.lastUpdateCheckMs = System.currentTimeMillis()
+                        val release = result.release
+                        when {
+                            !UpdateLogic.isNewer(release.version, currentVersion()) ->
+                                setUpdateStatus(
+                                    "You're up to date — GX6 Sound " +
+                                        "${currentVersion()} is the latest version."
+                                )
+                            release.apk == null -> setUpdateStatus(
+                                "GX6 Sound ${release.version} is out, but no " +
+                                    "GX6-Sound-v${release.version}.apk was " +
+                                    "attached to the release yet. Try again later."
+                            )
+                            else -> {
+                                setUpdateStatus(
+                                    "Update available: GX6 Sound " +
+                                        "${release.version} (you have " +
+                                        "${currentVersion()})."
+                                )
+                                showUpdatePrompt(release)
+                            }
+                        }
+                    }
+                    is UpdateCheck.Err -> {
+                        if (result.rateLimited) {
+                            prefs.lastUpdateCheckMs = System.currentTimeMillis()
+                        }
+                        setUpdateStatus(result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdatePrompt(release: ReleaseInfo) {
+        if (isFinishing || isDestroyed || updateDialogShowing || updateBusy) return
+        val notes = UpdateLogic.notesSummary(release.notes)
+        val message = buildString {
+            append("You have GX6 Sound ${currentVersion()}. ")
+            append("Version ${release.version} is available.")
+            if (notes.isNotBlank()) append("\n\n").append(notes)
+            append(
+                "\n\nThe update downloads inside the app, then Android " +
+                    "asks you to tap Install once — sideloaded apps can't " +
+                    "install silently. Your saved settings and presets " +
+                    "are kept."
+            )
+        }
+        updateDialogShowing = true
+        AlertDialog.Builder(this)
+            .setTitle("Update available — GX6 Sound ${release.version}")
+            .setMessage(message)
+            .setPositiveButton("Download & install") { _, _ ->
+                downloadAndInstall(release)
+            }
+            .setNegativeButton("Later") { _, _ ->
+                prefs.dismissedUpdateVersion = release.version
+                setUpdateStatus(
+                    "GX6 Sound ${release.version} is available whenever " +
+                        "you're ready — tap \u201cCheck for updates\u201d to get it."
+                )
+            }
+            .setOnDismissListener { updateDialogShowing = false }
+            .show()
+    }
+
+    private fun downloadAndInstall(release: ReleaseInfo) {
+        val asset = release.apk ?: return
+        if (updateBusy) return
+        updateBusy = true
+        downloadCancelled = false
+        updateCheckButton?.isEnabled = false
+
+        val bar = ProgressBar(this, null,
+            android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            layoutParams = LinearLayout.LayoutParams(-1, dp(8))
+        }
+        val pctLabel = label("Starting download\u2026", 14f,
+            Gx.Color.textSecondary, gravity = Gravity.START).apply {
+            setPadding(0, dp(10), 0, 0)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(16), dp(24), dp(4))
+            addView(bar)
+            addView(pctLabel)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Downloading GX6 Sound ${release.version}")
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton("Cancel") { _, _ -> downloadCancelled = true }
+            .create()
+        dialog.show()
+        setUpdateStatus("Downloading GX6 Sound ${release.version}\u2026")
+
+        // Basename only, whatever the release asset is called.
+        val safeName = asset.name.substringAfterLast('/')
+            .substringAfterLast('\\')
+            .ifBlank { "GX6-Sound-v${release.version}.apk" }
+        val dest = File(File(cacheDir, "updates"), safeName)
+        updateIo.execute {
+            val file = Updater.downloadApk(
+                asset, dest,
+                isCancelled = { downloadCancelled },
+                onProgress = { pct ->
+                    main.post {
+                        if (pct < 0) {
+                            bar.isIndeterminate = true
+                            pctLabel.text = "Downloading\u2026"
+                        } else {
+                            bar.isIndeterminate = false
+                            bar.progress = pct
+                            pctLabel.text = "Downloading\u2026 $pct%"
+                        }
+                    }
+                }
+            )
+            main.post {
+                try { dialog.dismiss() } catch (e: Exception) { }
+                updateBusy = false
+                updateCheckButton?.isEnabled = true
+                if (isFinishing || isDestroyed) return@post
+                when {
+                    downloadCancelled -> setUpdateStatus(
+                        "Download cancelled. You're still on GX6 Sound " +
+                            "${currentVersion()} — tap \u201cCheck for " +
+                            "updates\u201d any time to try again."
+                    )
+                    file == null -> {
+                        setUpdateStatus(
+                            "The update download didn't finish. Check your " +
+                                "internet connection and tap \u201cCheck for " +
+                                "updates\u201d to try again."
+                        )
+                        Toast.makeText(this,
+                            "Update download failed. Nothing was installed.",
+                            Toast.LENGTH_LONG).show()
+                    }
+                    canInstallPackages() -> {
+                        setUpdateStatus(
+                            "Downloaded GX6 Sound ${release.version}. " +
+                                "Android's installer is open — tap Install " +
+                                "to finish updating."
+                        )
+                        launchInstaller(file)
+                    }
+                    else -> {
+                        pendingInstallFile = file
+                        setUpdateStatus(
+                            "Downloaded GX6 Sound ${release.version}. " +
+                                "Android needs your OK before GX6 Sound " +
+                                "can install it."
+                        )
+                        showInstallPermissionDialog(release)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun canInstallPackages(): Boolean =
+        if (Build.VERSION.SDK_INT >= 26) packageManager.canRequestPackageInstalls()
+        else true
+
+    private fun showInstallPermissionDialog(release: ReleaseInfo) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle("One Android OK needed")
+            .setMessage(
+                "GX6 Sound ${release.version} is downloaded and ready. " +
+                    "Android doesn't let apps installed outside Google " +
+                    "Play update themselves until you allow it once:\n\n" +
+                    "On the next screen, turn on \u201cAllow from this " +
+                    "source\u201d for GX6 Sound, then come back — the " +
+                    "install will continue where it left off. You can " +
+                    "turn it off again any time in Android Settings."
+            )
+            .setPositiveButton("Open Settings") { _, _ ->
+                awaitingInstallPermission = true
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (e: Exception) {
+                    awaitingInstallPermission = false
+                    setUpdateStatus(
+                        "Couldn't open Android Settings from here. Open " +
+                            "Settings \u2192 Apps \u2192 GX6 Sound \u2192 " +
+                            "Install unknown apps, allow it, then tap " +
+                            "\u201cCheck for updates\u201d again."
+                    )
+                }
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                setUpdateStatus(
+                    "GX6 Sound ${release.version} is downloaded but not " +
+                        "installed. Tap \u201cCheck for updates\u201d when " +
+                        "you're ready."
+                )
+            }
+            .show()
+    }
+
+    private fun launchInstaller(file: File) {
+        try {
+            val uri = ApkProvider.uriFor(file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri("GX6 Sound update", uri)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            setUpdateStatus(
+                "Couldn't open Android's installer. You can download " +
+                    "the update yourself from GitHub Releases instead."
+            )
+            Toast.makeText(this, "Couldn't open Android's installer.",
+                Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private companion object {
+        // Keep in step with versionName in build-apk.sh and
+        // app/build.gradle.kts (only used if PackageManager fails).
+        const val FALLBACK_VERSION = "1.2.0"
+        const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
     }
 
     private fun showFirstRunGuide() {
         prefs.firstRunGuideSeen = true
+        guideShowing = true
         AlertDialog.Builder(this)
             .setTitle("Welcome to GX6 Sound")
             .setMessage(
                 "1. Scan — GX6 Sound reads only your model, Android " +
                     "version, speakers/outputs, EQ bands and effect " +
-                    "support. Nothing leaves your phone.\n\n" +
+                    "support. Internet is used only to check GitHub " +
+                    "for updates.\n\n" +
                     "2. Apply Recommended on Home, then set Volume " +
                     "Boost your way (default +5 dB).\n\n" +
                     "3. Flip the big A/B switch to hear before/after. " +
@@ -1058,6 +1482,14 @@ class MainActivity : Activity() {
                     "only GX6 Sound is tuning.\n\n" +
                     "Free and unlimited — no account, no ads.")
             .setPositiveButton("Start tuning", null)
+            .setOnDismissListener {
+                guideShowing = false
+                val release = pendingUpdatePrompt
+                pendingUpdatePrompt = null
+                if (release != null) {
+                    main.postDelayed({ showUpdatePrompt(release) }, 600)
+                }
+            }
             .show()
     }
 

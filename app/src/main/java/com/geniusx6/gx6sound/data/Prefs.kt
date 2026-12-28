@@ -105,6 +105,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("first_run_guide_seen", false)
         set(v) = sp.edit().putBoolean("first_run_guide_seen", v).apply()
 
+    /** Last in-app update check (epoch ms); throttles background checks. */
+    var lastUpdateCheckMs: Long
+        get() = sp.getLong("last_update_check_ms", 0L)
+        set(v) = sp.edit().putLong("last_update_check_ms", v).apply()
+
+    /** Update version the user tapped "Later" on; not re-prompted. */
+    var dismissedUpdateVersion: String
+        get() = sp.getString("dismissed_update_version", "") ?: ""
+        set(v) = sp.edit().putString("dismissed_update_version", v).apply()
+
     /** Last bottom-nav tab, restored on next open. */
     var selectedTabKey: String
         get() = sp.getString("selected_tab", "home") ?: "home"

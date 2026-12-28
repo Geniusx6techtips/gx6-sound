@@ -14,6 +14,9 @@ import com.geniusx6.gx6sound.audio.PresetShare
 import com.geniusx6.gx6sound.audio.Presets
 import com.geniusx6.gx6sound.audio.Recommend
 import com.geniusx6.gx6sound.audio.ScanSummary
+import com.geniusx6.gx6sound.update.ChangelogInfo
+import com.geniusx6.gx6sound.update.ReleaseAsset
+import com.geniusx6.gx6sound.update.UpdateLogic
 import kotlin.math.abs
 
 private var checks = 0
@@ -328,10 +331,14 @@ fun main() {
         Backup.import(legacyBackup)?.profiles?.get("speaker")
             ?.presetName == "GX Signature Warm")
 
-    // ---- v1.1.0 privacy: permission list is exactly the minimal set ----
-    expect("permission count", PrivacyInfo.PERMISSIONS.size == 5)
-    expect("no internet permission",
-        PrivacyInfo.PERMISSIONS.none { it.contains("INTERNET") })
+    // ---- v1.2.0 privacy: minimal set + updater-only internet ----
+    expect("permission count", PrivacyInfo.PERMISSIONS.size == 7)
+    expect("internet permission for updater only",
+        PrivacyInfo.PERMISSIONS.count { it.endsWith(".INTERNET") } == 1)
+    expect("install-packages permission for updater",
+        PrivacyInfo.PERMISSIONS.any {
+            it.endsWith(".REQUEST_INSTALL_PACKAGES")
+        })
     expect("no contacts permission",
         PrivacyInfo.PERMISSIONS.none { it.contains("CONTACTS") })
     expect("no sms permission",
@@ -344,8 +351,13 @@ fun main() {
         PrivacyInfo.PERMISSIONS.none { it.contains("VIBRATE") })
     expect("scan reads only tuning facts",
         PrivacyInfo.SCAN_READS.size == 4)
-    expect("privacy card says nothing leaves phone",
-        PrivacyInfo.CARD_TEXT.contains("Nothing leaves your phone"))
+    expect("privacy card says internet only for updates",
+        PrivacyInfo.CARD_TEXT.contains(
+            "Internet is used only to check GitHub for GX6 Sound updates"))
+    expect("privacy card says no tracking or analytics",
+        PrivacyInfo.CARD_TEXT.contains("no tracking or analytics"))
+    expect("privacy card says audio never scanned",
+        PrivacyInfo.CARD_TEXT.contains("your audio is never scanned"))
     expect("privacy card says no ads",
         PrivacyInfo.CARD_TEXT.contains("no ads"))
 
@@ -385,6 +397,87 @@ fun main() {
     expect("other presets keep width",
         SafetyRules.effectiveVirtualizer(Presets.MOVIE, true) ==
             Presets.MOVIE.virtualizer)
+
+
+    // ---- v1.2.0 updater: version compare ----
+    expect("1.2.0 newer than 1.1.0", UpdateLogic.isNewer("1.2.0", "1.1.0"))
+    expect("v-prefix newer", UpdateLogic.isNewer("v1.2.0", "1.1.0"))
+    expect("same version not newer", !UpdateLogic.isNewer("1.2.0", "1.2.0"))
+    expect("older not newer", !UpdateLogic.isNewer("1.1.0", "1.2.0"))
+    expect("1.10 newer than 1.9", UpdateLogic.isNewer("1.10.0", "1.9.0"))
+    expect("patch newer", UpdateLogic.isNewer("1.2.1", "1.2.0"))
+    expect("1.2 equals 1.2.0", !UpdateLogic.isNewer("1.2", "1.2.0"))
+    expect("junk version not newer", !UpdateLogic.isNewer("banana", "1.2.0"))
+    expect("clean version", UpdateLogic.cleanVersion("v1.2.0") == "1.2.0")
+
+    // ---- v1.2.0 updater: only the exact GX6 Sound asset ----
+    val good = ReleaseAsset(
+        "GX6-Sound-v1.2.0.apk",
+        "https://github.com/Geniusx6techtips/gx6-sound/releases/" +
+            "download/v1.2.0/GX6-Sound-v1.2.0.apk", 1234567)
+    val sums = ReleaseAsset("SHA256SUMS.txt",
+        "https://example.com/SHA256SUMS.txt", 100)
+    val otherApp = ReleaseAsset("GX6-Find-v1.3.apk",
+        "https://example.com/GX6-Find-v1.3.apk", 999999)
+    val stale = ReleaseAsset("GX6-Sound-v1.1.0.apk",
+        "https://example.com/GX6-Sound-v1.1.0.apk", 999999)
+    val insecure = ReleaseAsset("GX6-Sound-v1.2.0.apk",
+        "http://example.com/GX6-Sound-v1.2.0.apk", 999999)
+    expect("exact asset picked",
+        UpdateLogic.selectApkAsset(
+            listOf(sums, otherApp, stale, good), "1.2.0") == good)
+    expect("other app apk never picked",
+        UpdateLogic.selectApkAsset(listOf(sums, otherApp), "1.2.0") == null)
+    expect("stale-version asset rejected for new release",
+        UpdateLogic.selectApkAsset(listOf(stale), "1.2.0") == null)
+    expect("http asset rejected",
+        UpdateLogic.selectApkAsset(listOf(insecure), "1.2.0") == null)
+    expect("no assets, no apk",
+        UpdateLogic.selectApkAsset(emptyList(), "1.2.0") == null)
+
+    // ---- v1.2.0 updater: GitHub latest-release parsing ----
+    val releaseJson = """
+        {"tag_name":"v1.2.0","name":"GX6 Sound 1.2.0",
+         "body":"## What's new\n- **In-app updates** are here.\n- Fixes.",
+         "assets":[
+           {"name":"SHA256SUMS.txt","size":100,
+            "browser_download_url":"https://example.com/SHA256SUMS.txt"},
+           {"name":"GX6-Sound-v1.2.0.apk","size":1234567,
+            "browser_download_url":"https://example.com/GX6-Sound-v1.2.0.apk"}
+         ]}
+    """.trimIndent()
+    val parsed = UpdateLogic.parseRelease(releaseJson)
+    expect("release parsed", parsed != null)
+    expect("release version", parsed?.version == "1.2.0")
+    expect("release apk is exact asset",
+        parsed?.apk?.name == "GX6-Sound-v1.2.0.apk")
+    expect("release apk size", parsed?.apk?.sizeBytes == 1234567L)
+    expect("malformed json rejected",
+        UpdateLogic.parseRelease("{not json") == null)
+    expect("missing tag rejected",
+        UpdateLogic.parseRelease("{\"name\":\"x\"}") == null)
+    expect("non-version tag rejected",
+        UpdateLogic.parseRelease("{\"tag_name\":\"latest\"}") == null)
+    val noApk = UpdateLogic.parseRelease(
+        "{\"tag_name\":\"v1.3.0\",\"assets\":[]}")
+    expect("release without apk parses, apk null",
+        noApk != null && noApk.apk == null)
+
+    // ---- v1.2.0 updater: notes summary + in-app changelog ----
+    val summary = UpdateLogic.notesSummary(
+        parsed?.notes ?: "")
+    expect("summary strips markdown", !summary.contains("**") &&
+        !summary.contains("##"))
+    expect("summary keeps bullet text",
+        summary.contains("In-app updates"))
+    expect("empty notes, empty summary",
+        UpdateLogic.notesSummary("") == "")
+    expect("changelog newest first",
+        ChangelogInfo.ENTRIES.first().first == "v1.2.0")
+    expect("changelog mentions in-app updates",
+        ChangelogInfo.text().contains("In-app updates"))
+    expect("changelog keeps history",
+        ChangelogInfo.ENTRIES.any { it.first == "v1.1.0" })
 
     println("PresetsTest: $checks checks, $failures failures")
     if (failures > 0) kotlin.system.exitProcess(1)

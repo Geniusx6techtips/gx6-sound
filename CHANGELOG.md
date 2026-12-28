@@ -2,6 +2,41 @@
 
 Created by GeniusX6 (Adhip Pandey) — free, unlimited.
 
+## v1.2.0 — 2026-12-29
+
+In-app updates, the same way as the other GX6 apps: publish a GitHub
+release and installed apps can find it, read the changelog and
+install it without hunting for a download link. Your saved settings
+and presets are kept across the update (same package, same signing
+key).
+
+- **Background update check:** on launch, at most once every 6 hours,
+  GX6 Sound asks GitHub Releases for the latest version. Silent
+  unless a newer version is out; never blocks EQ/audio. Offline and
+  rate-limited checks back off quietly.
+- **Update prompt:** new version + changelog summary from the
+  release notes, **Download & install** or **Later** (Later is
+  remembered for that version; a manual check always re-offers it).
+  The download shows progress, can be cancelled, and only the exact
+  `GX6-Sound-vX.Y.Z.apk` asset for that release is ever picked.
+  Android then asks you to tap Install once — sideloaded apps can't
+  install silently — including the one-time "allow from this source"
+  OK, after which the install resumes without re-downloading.
+- **Settings → Updates:** current version, manual **Check for
+  updates** with plain-language results (up to date / offline /
+  rate-limited / no APK attached yet), and **What's new / Changelog**
+  (also in About).
+- **Honest privacy change:** two permissions added — `INTERNET`
+  (only to check GitHub for updates and download one you asked for)
+  and `REQUEST_INSTALL_PACKAGES` (Android's install prompt). Seven
+  permissions total. Still no tracking, analytics or account, and no
+  audio, messages or contacts are ever scanned. README and the
+  in-app privacy card say exactly this.
+- Zero new dependencies (framework `HttpURLConnection` + a tiny
+  built-in JSON parser); updater logic is pure Kotlin with JVM tests
+  (version compare, exact-asset selection, release parsing, notes
+  summary, changelog).
+
 ## v1.1.0 — 2026-12-27
 
 Modern tabs, privacy-minimal scan, and fixes for the complaints that
