@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the GX6 Sound launcher icon set.
+"""Generate the OLD (pre-v1.2.0) GX6 Sound launcher icon set.
+
+Superseded in v1.2.0 by the GX6 family icon (equaliser bars + red
+"6" chip, drawn procedurally with no fonts). Do not run this to
+regenerate the shipped icon; it is kept as provenance for the old
+artwork only.
 
 Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence.
 

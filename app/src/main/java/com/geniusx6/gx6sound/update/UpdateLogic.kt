@@ -3,7 +3,7 @@
 // Version comparison, GitHub "latest release" JSON parsing, APK asset
 // selection and release-notes summarising. Deliberately free of Android
 // imports so it can be unit-tested on a plain JVM with kotlinc; the
-// network/download/install parts live in Updater.kt. Zero dependencies —
+// network/download/install parts live in Updater.kt. No third-party libraries —
 // the tiny JSON parser below exists so this file needs neither org.json
 // (Android-only) nor any third-party library.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
@@ -261,7 +261,8 @@ object ChangelogInfo {
                 "to check GitHub for updates: no tracking, no " +
                 "analytics, no account, and no audio, messages or " +
                 "contacts are ever scanned. Your saved settings and " +
-                "presets are kept across updates.",
+                "presets are kept across updates. New GX6 family " +
+                "icon — same app, same settings.",
         "v1.1.0" to
             "Modern bottom-nav tabs (Home, Presets, Equaliser, Scan, " +
                 "Settings), privacy-minimal scan, per-device profiles, " +

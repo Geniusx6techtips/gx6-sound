@@ -32,10 +32,15 @@ key).
   permissions total. Still no tracking, analytics or account, and no
   audio, messages or contacts are ever scanned. README and the
   in-app privacy card say exactly this.
-- Zero new dependencies (framework `HttpURLConnection` + a tiny
-  built-in JSON parser); updater logic is pure Kotlin with JVM tests
-  (version compare, exact-asset selection, release parsing, notes
-  summary, changelog).
+- No new third-party libraries (framework `HttpURLConnection` + a
+  tiny built-in JSON parser; the Kotlin standard library, Apache-2.0,
+  is bundled in the APK — see `THIRD-PARTY-LICENSES.md`); updater
+  logic is pure Kotlin with JVM tests (version compare, exact-asset
+  selection, release parsing, notes summary, changelog).
+- **New GX6 family icon.** Same app, same settings — updates keep
+  working.
+- Independent/unofficial disclaimer and open-source licences added
+  to the README and in-app Settings → About.
 
 ## v1.1.0 — 2026-12-27
 

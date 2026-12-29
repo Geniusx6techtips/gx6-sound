@@ -1,7 +1,7 @@
 // GX6 Sound — in-app updater, network + download (v1.2.0).
 //
 // Checks GitHub Releases for a newer GX6 Sound and downloads the APK.
-// Framework only (HttpURLConnection), zero dependencies. The pure
+// Framework only (HttpURLConnection), no third-party libraries. The pure
 // parsing/comparison logic is in UpdateLogic.kt. Installing is done by
 // Android's own installer prompt — a sideloaded app cannot install
 // silently, so the user always taps Install once.

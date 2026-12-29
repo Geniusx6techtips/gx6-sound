@@ -1110,9 +1110,61 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.35f)
         })
         card.addView(spacer(12))
+        card.addView(label(
+            "GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, " +
+                "unofficial app. It is not affiliated with, endorsed " +
+                "by, or sponsored by Apple, Google, Samsung, or Dolby " +
+                "Laboratories. All product and company names are " +
+                "trademarks of their respective owners and are used " +
+                "only to describe compatibility. Android is a " +
+                "trademark of Google LLC. Samsung and Galaxy are " +
+                "trademarks of Samsung Electronics. Dolby and Dolby " +
+                "Atmos are trademarks of Dolby Laboratories. Apple " +
+                "and iPhone are trademarks of Apple Inc.\n\n" +
+                "Name protection is separate from the code licence: " +
+                "MIT grants rights to the code, not to the name. " +
+                "\"GX6 Sound\" and the GeniusX6 name identify this " +
+                "project and its official releases; forks must not " +
+                "present themselves as GX6 Sound or imply endorsement " +
+                "by GeniusX6 (Adhip Pandey).",
+            12f, Gx.Color.textMuted, gravity = Gravity.START).apply {
+            setLineSpacing(0f, 1.35f)
+        })
+        card.addView(spacer(12))
+        card.addView(primaryButton("Open-source licences",
+            "Show open-source licences") { showLicences() })
+        card.addView(spacer(10))
         card.addView(primaryButton("What's new / Changelog",
             "Show the GX6 Sound changelog") { showChangelog() })
         return card
+    }
+
+    private fun showLicences() {
+        AlertDialog.Builder(this)
+            .setTitle("Open-source licences")
+            .setMessage(
+                "GX6 Sound — Copyright (c) 2026 GeniusX6 (Adhip " +
+                    "Pandey). MIT licence (see LICENSE in the repo).\n\n" +
+                    "Kotlin standard library — Copyright 2010-2024 " +
+                    "JetBrains s.r.o and respective authors and " +
+                    "developers. Licensed under the Apache License, " +
+                    "Version 2.0. You may obtain a copy at " +
+                    "http://www.apache.org/licenses/LICENSE-2.0 . " +
+                    "Unless required by applicable law or agreed to " +
+                    "in writing, software distributed under that " +
+                    "licence is distributed on an \"AS IS\" BASIS, " +
+                    "WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND. " +
+                    "The full licence text and notices are in " +
+                    "THIRD-PARTY-LICENSES.md in the GX6 Sound repo.\n\n" +
+                    "No other third-party libraries are bundled. The " +
+                    "GX6 family icon is original procedural artwork " +
+                    "by GeniusX6 (Adhip Pandey) with no fonts in the " +
+                    "artwork; the pre-v1.2.0 icon used DejaVu / " +
+                    "Liberation glyphs (permissive licences, noted " +
+                    "in THIRD-PARTY-LICENSES.md). No fonts, sounds " +
+                    "or stock art are bundled in the app.")
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun updatesCard(): View {

@@ -1,4 +1,4 @@
-// GX6 Sound — design tokens + tiny view factories (native Views, zero deps).
+// GX6 Sound — design tokens + tiny view factories (native Views, no third-party libraries).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Brand sampled from the GX avatar: red "G", green "X", near-black.

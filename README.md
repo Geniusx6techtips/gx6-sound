@@ -9,6 +9,8 @@ the best free equaliser app, with every feature unlocked for everyone.
 no ads, no subscriptions, no feature locks, no tracking. Internet is
 used only to check GitHub for updates (see Privacy below).
 
+> GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
+
 ## Honest promise
 
 GX6 Sound tunes your phone toward the *character* of premium flagship
@@ -17,6 +19,10 @@ that flagship's hardware: the speaker drivers, enclosure and amplifier
 are different on every phone, and no app can change physics. Closer
 in character, honestly — not identical, and we will never claim
 otherwise.
+
+## New GX6 family icon (v1.2.0)
+
+New GX6 family icon. Same app, same settings — updates keep working.
 
 ## Modern tabbed app + in-app updates (v1.2.0)
 
@@ -161,7 +167,9 @@ Android 8.0+ (API 26+). Package `com.geniusx6.gx6sound`.
 
 ## Build
 
-Native Kotlin, zero dependencies. `./build-apk.sh` builds a
+Native Kotlin with no third-party libraries; the Kotlin standard
+library (Apache-2.0 — see `THIRD-PARTY-LICENSES.md`) is bundled in
+the APK. `./build-apk.sh` builds a
 debug-signed APK and, when the owner's private release keystore is
 present in `release-keystore/` (gitignored, never commit — see
 SIGNING.md), the release-signed APK. `./tests/run-tests.sh` runs the
@@ -172,3 +180,14 @@ see `RELEASING.md`.
 ## Licence
 
 MIT — see LICENSE. Copyright (c) 2026 GeniusX6 (Adhip Pandey).
+Third-party notices (Kotlin standard library, Apache-2.0; icon/font
+notes) are in `THIRD-PARTY-LICENSES.md`, and in the app under
+Settings → About → Open-source licences.
+
+## Trademarks / disclaimer
+
+GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
+
+Apple and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Android is a trademark of Google LLC. Samsung and Galaxy are trademarks of Samsung Electronics. Dolby and Dolby Atmos are trademarks of Dolby Laboratories. References to other products (for example, guidance to turn off a phone maker's own sound effects) are descriptive only and do not imply affiliation or endorsement.
+
+Name protection is separate from the code licence: MIT grants rights to the *code*, not to the *name*. "GX6 Sound" and the GeniusX6 name identify this project and its official releases; forks and commercial redistributions must not present themselves as GX6 Sound or imply endorsement by GeniusX6 (Adhip Pandey).

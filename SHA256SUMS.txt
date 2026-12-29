@@ -1,2 +1,2 @@
 8a9aa103729f7068bf24ab7c35d7a3e931035c1e8ad60218bfb0acddfabf15c8  GX6-Sound-v1.1.0.apk
-67c06600cbf52c27f2bc3cd783d686b6d41f39e47afdd64bd2eda8e37f044712  GX6-Sound-v1.2.0.apk
+c3ab6bdb0ecea6e0cc659c928902d6a97e478b61f3fe92a657896e9ad6ffead3  GX6-Sound-v1.2.0.apk
