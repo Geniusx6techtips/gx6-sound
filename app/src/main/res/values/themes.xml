@@ -1,24 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound dark theme. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
+<!-- Tune GX6 themes. Dark is the GX default; MainActivity picks
+     Light or Dark at launch from Settings → Appearance (System by
+     default), before any view is built, so dialogs and system bars
+     match the in-app palette.
+     Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
 <resources>
     <style name="Theme.GX6Sound" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/gx_bg_deep</item>
-        <item name="android:statusBarColor">@color/gx_bg_deep</item>
-        <item name="android:navigationBarColor">@color/gx_bg_deep</item>
-        <item name="android:colorAccent">@color/gx_brand_red</item>
-        <item name="android:colorPrimary">@color/gx_brand_red</item>
-        <item name="android:colorBackground">@color/gx_bg</item>
-        <item name="android:textColorPrimary">@color/gx_text_primary</item>
-        <item name="android:textColorSecondary">@color/gx_text_secondary</item>
-        <item name="android:textColorHint">@color/gx_text_muted</item>
+        <item name="android:windowBackground">@color/gx_dark_bg</item>
+        <item name="android:statusBarColor">@color/gx_dark_bg</item>
+        <item name="android:navigationBarColor">@color/gx_dark_surface_bar</item>
+        <item name="android:colorAccent">@color/gx_dark_green</item>
+        <item name="android:colorPrimary">@color/gx_dark_red_strong</item>
+        <item name="android:colorBackground">@color/gx_dark_bg</item>
+        <item name="android:textColorPrimary">@color/gx_dark_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_dark_text_secondary</item>
+        <item name="android:textColorHint">@color/gx_dark_text_muted</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:alertDialogTheme">@style/Theme.GX6Sound.Dialog</item>
+        <item name="android:alertDialogTheme">@style/Theme.GX6Sound.Dialog.Dark</item>
     </style>
-    <style name="Theme.GX6Sound.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:windowBackground">@color/gx_surface</item>
-        <item name="android:colorAccent">@color/gx_brand_green_bright</item>
-        <item name="android:textColorPrimary">@color/gx_text_primary</item>
-        <item name="android:textColorSecondary">@color/gx_text_secondary</item>
+    <style name="Theme.GX6Sound.Dark" parent="@style/Theme.GX6Sound" />
+    <style name="Theme.GX6Sound.Dialog.Dark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@color/gx_dark_surface</item>
+        <item name="android:colorAccent">@color/gx_dark_green</item>
+        <item name="android:textColorPrimary">@color/gx_dark_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_dark_text_secondary</item>
+    </style>
+    <style name="Theme.GX6Sound.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/gx_light_bg</item>
+        <item name="android:statusBarColor">@color/gx_light_bg</item>
+        <item name="android:navigationBarColor">@color/gx_light_surface_bar</item>
+        <item name="android:colorAccent">@color/gx_light_green</item>
+        <item name="android:colorPrimary">@color/gx_light_red</item>
+        <item name="android:colorBackground">@color/gx_light_bg</item>
+        <item name="android:textColorPrimary">@color/gx_light_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_light_text_secondary</item>
+        <item name="android:textColorHint">@color/gx_light_text_muted</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:alertDialogTheme">@style/Theme.GX6Sound.Dialog.Light</item>
+    </style>
+    <style name="Theme.GX6Sound.Dialog.Light" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@color/gx_light_surface</item>
+        <item name="android:colorAccent">@color/gx_light_green</item>
+        <item name="android:textColorPrimary">@color/gx_light_text_primary</item>
+        <item name="android:textColorSecondary">@color/gx_light_text_secondary</item>
     </style>
 </resources>

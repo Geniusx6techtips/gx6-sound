@@ -1,15 +1,15 @@
-# GX6 Sound — third-party licences
+# Tune GX6 — third-party licences
 
 Created by GeniusX6 (Adhip Pandey) — free, unlimited.
 
-GX6 Sound's own code is MIT — see `LICENSE`. This file covers the
+Tune GX6's own code is MIT — see `LICENSE`. This file covers the
 third-party material that ships with or was used to produce the app.
 The same notices are shown in the app under
 Settings → About → Open-source licences.
 
 ## Kotlin standard library (bundled in the APK) — Apache-2.0
 
-GX6 Sound is written in Kotlin and uses no third-party libraries;
+Tune GX6 is written in Kotlin and uses no third-party libraries;
 the Kotlin standard library (`kotlin-stdlib`) is bundled into the
 APK at build time and is licensed under the Apache License,
 Version 2.0.

@@ -1,4 +1,4 @@
-// GX6 Sound. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
+// Tune GX6. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 pluginManagement {
     repositories {
         google()

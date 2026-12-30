@@ -1,4 +1,4 @@
-// GX6 Sound — native Kotlin audiofx, no third-party libraries (no AndroidX); Kotlin stdlib Apache-2.0, see THIRD-PARTY-LICENSES.md.
+// Tune GX6 — native Kotlin audiofx, no third-party libraries (no AndroidX); Kotlin stdlib Apache-2.0, see THIRD-PARTY-LICENSES.md.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 plugins {
     id("com.android.application")
@@ -13,8 +13,8 @@ android {
         applicationId = "com.geniusx6.gx6sound"
         minSdk = 26          // Android 8.0+
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     buildTypes {

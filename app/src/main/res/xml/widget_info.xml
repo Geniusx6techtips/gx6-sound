@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound widget info. Copyright (c) 2026 GeniusX6 (Adhip Pandey). -->
+<!-- Tune GX6 widget info. Copyright (c) 2026 GeniusX6 (Adhip Pandey). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="80dp"

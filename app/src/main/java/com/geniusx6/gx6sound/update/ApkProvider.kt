@@ -1,4 +1,4 @@
-// GX6 Sound — serves the downloaded update APK to Android's installer
+// Tune GX6 — serves the downloaded update APK to Android's installer
 // (v1.2.0). A tiny framework ContentProvider instead of AndroidX
 // FileProvider, keeping the app free of third-party libraries. Not exported;
 // access is granted per-intent to the installer only, and only files

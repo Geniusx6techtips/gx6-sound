@@ -1,4 +1,4 @@
-// GX6 Sound — Quick Settings tile: one-tap on/bypass from the shade.
+// Tune GX6 — Quick Settings tile: one-tap on/bypass from the shade.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 
@@ -34,13 +34,13 @@ class GxTileService : TileService() {
         val tile = qsTile ?: return
         val on = Prefs(this).masterOn
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "GX6 Sound"
+        tile.label = "Tune GX6"
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = if (on) "On" else "Bypassed"
         }
         tile.icon = Icon.createWithResource(this, R.drawable.ic_stat_sound)
         tile.contentDescription =
-            if (on) "GX6 Sound on. Tap to bypass." else "GX6 Sound bypassed. Tap to turn on."
+            if (on) "Tune GX6 on. Tap to bypass." else "Tune GX6 bypassed. Tap to turn on."
         tile.updateTile()
     }
 

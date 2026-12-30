@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound home-screen widget. Copyright (c) 2026 GeniusX6 (Adhip Pandey). -->
+<!-- Tune GX6 home-screen widget. Copyright (c) 2026 GeniusX6 (Adhip Pandey). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="12dp"
-    android:background="#16181D"
-    android:contentDescription="GX6 Sound toggle widget">
+    android:padding="16dp"
+    android:minHeight="64dp"
+    android:background="#11161F"
+    android:contentDescription="Tune GX6 toggle widget">
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="GX6 Sound"
-        android:textColor="#F5F7FA"
+        android:text="Tune GX6"
+        android:textColor="#F2F5F9"
         android:textSize="15sp"
         android:textStyle="bold" />
     <TextView
@@ -21,7 +22,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="GX6 ON"
-        android:textColor="#3ECF97"
+        android:textColor="#22C55E"
         android:textSize="18sp"
         android:textStyle="bold" />
     <TextView
@@ -29,6 +30,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Tap for original sound"
-        android:textColor="#9AA3B2"
+        android:textColor="#A8B3C2"
         android:textSize="12sp" />
 </LinearLayout>

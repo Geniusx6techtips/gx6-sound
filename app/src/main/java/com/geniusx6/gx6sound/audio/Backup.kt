@@ -1,4 +1,4 @@
-// GX6 Sound — full backup/restore as shareable text (pure Kotlin).
+// Tune GX6 — full backup/restore as shareable text (pure Kotlin).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Fixes the classic equaliser-app complaint "my presets vanished after

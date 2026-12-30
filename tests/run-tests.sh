@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GX6 Sound — run the pure-JVM preset/privacy/updater tests.
+# Tune GX6 — run the pure-JVM preset/privacy/updater tests.
 # Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence
 #
 # Uses the workspace toolchains when present; override with

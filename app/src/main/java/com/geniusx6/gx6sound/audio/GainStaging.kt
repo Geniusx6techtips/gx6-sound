@@ -1,4 +1,4 @@
-// GX6 Sound — gain staging + speaker protection (pure Kotlin, testable).
+// Tune GX6 — gain staging + speaker protection (pure Kotlin, testable).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // v1.0.1 volume fix, Adhip's direction: "Let user decide the volume

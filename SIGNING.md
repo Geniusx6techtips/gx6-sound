@@ -1,8 +1,8 @@
-# GX6 Sound — signing
+# Tune GX6 — signing
 
 Created by GeniusX6 (Adhip Pandey). Free and unlimited. Same process
 as the other GX6 apps; each app gets its **own** keystore and alias —
-never reuse another GX6 app's key for GX6 Sound.
+never reuse another GX6 app's key for Tune GX6.
 
 `./build-apk.sh` always produces a debug-signed APK. When the owner's
 private release keystore is present at

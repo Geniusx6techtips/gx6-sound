@@ -1,4 +1,4 @@
-// GX6 Sound — home-screen widget: tap to toggle on/bypass.
+// Tune GX6 — home-screen widget: tap to toggle on/bypass.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 

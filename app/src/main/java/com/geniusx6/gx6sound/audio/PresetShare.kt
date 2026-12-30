@@ -1,4 +1,4 @@
-// GX6 Sound — preset export/import as shareable JSON text (pure Kotlin).
+// Tune GX6 — preset export/import as shareable JSON text (pure Kotlin).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 

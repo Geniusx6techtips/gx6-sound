@@ -1,4 +1,4 @@
-// GX6 Sound — restart after reboot when the master switch was left on.
+// Tune GX6 — restart after reboot when the master switch was left on.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 

@@ -1,4 +1,4 @@
-// GX6 Sound — privacy-minimal phone/speaker scan for the Scan tab.
+// Tune GX6 — privacy-minimal phone/speaker scan for the Scan tab.
 // Reads ONLY: model, Android version, audio outputs/speakers, EQ
 // bands, effect support. Never messages/contacts/photos/location.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.

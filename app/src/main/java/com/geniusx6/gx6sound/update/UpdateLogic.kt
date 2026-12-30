@@ -1,4 +1,5 @@
-// GX6 Sound — in-app updater, pure logic (v1.2.0).
+// Tune GX6 — in-app updater, pure logic (v1.2.0; changelog
+// entries kept current, newest v1.3.0).
 //
 // Version comparison, GitHub "latest release" JSON parsing, APK asset
 // selection and release-notes summarising. Deliberately free of Android
@@ -50,7 +51,8 @@ object UpdateLogic {
     fun isNewer(latest: String, current: String): Boolean =
         (compareVersions(latest, current) ?: 0) > 0
 
-    // Only the exact GX6 Sound release asset counts:
+    // Only the exact release asset counts (asset name kept
+    // as GX6-Sound-vX.Y.Z.apk through the Tune GX6 rename):
     // GX6-Sound-vX.Y.Z.apk over https. Another app's APK, a debug APK
     // or a checksum file attached to the same release is never
     // picked. When the release version is known the asset version
@@ -251,8 +253,24 @@ internal object MiniJson {
  */
 object ChangelogInfo {
     val ENTRIES = listOf(
+        "v1.3.0" to
+            "Same app, new name: Tune GX6 (was GX6 Sound). " +
+                "Same package, same signing key, same settings, " +
+                "presets and updater — nothing to reinstall. " +
+                "Professional polish, same sound: the GX design system " +
+                "across every screen — consistent top bar with live " +
+                "status, cards, buttons, type and spacing — plus " +
+                "light and dark appearance (Settings → Appearance, " +
+                "follows your phone by default), bigger 48dp touch " +
+                "targets, clearer loading, empty and error states, " +
+                "a one-time tip card on Home (Got it / Show next " +
+                "time), tidier Settings, About and licences, and " +
+                "subtle animations that respect reduce-motion. " +
+                "The equaliser, all 12 presets, your custom presets " +
+                "and the in-app updater work exactly as before, and " +
+                "your saved settings are kept.",
         "v1.2.0" to
-            "In-app updates: GX6 Sound now checks GitHub Releases in " +
+            "In-app updates: GX6 Sound (now Tune GX6) checks GitHub Releases in " +
                 "the background (at most once every 6 hours, never " +
                 "blocking your music) and can download and install an " +
                 "update inside the app — Android still asks you to tap " +

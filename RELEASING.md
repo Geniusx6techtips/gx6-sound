@@ -1,4 +1,4 @@
-# GX6 Sound — releasing a new version
+# Tune GX6 — releasing a new version
 
 Created by GeniusX6 (Adhip Pandey). Free and unlimited.
 
@@ -7,6 +7,10 @@ This is the exact, repeatable release process. The in-app updater
 not decoration — get them exactly right or installed apps will not
 see (or will not pick) the update. The updater only accepts an asset
 named exactly `GX6-Sound-vX.Y.Z.apk` whose version matches the tag.
+That asset name, the repo slug (`gx6-sound`) and the package
+(`com.geniusx6.gx6sound`) were deliberately kept through the
+v1.3.0 rename to Tune GX6 — do not "fix" them to match the new
+display name, or installed apps stop seeing updates.
 
 **Signing key rule, first and always:** the release keystore lives
 only in `release-keystore/` on the owner's machine (gitignored).
@@ -129,7 +133,7 @@ separately and say so; never silently drop them.
 ## 7. Create the GitHub release
 
 Tag must be `vX.Y.Z` (the updater parses the version from the tag),
-title `GX6 Sound vX.Y.Z`, and attach exactly these two files:
+title `Tune GX6 vX.Y.Z`, and attach exactly these two files:
 `GX6-Sound-vX.Y.Z.apk` and `SHA256SUMS.txt`. The release-notes body
 (from `RELEASE-NOTES-vX.Y.Z.md`) is what users see summarised in the
 update prompt.
@@ -138,7 +142,7 @@ With the GitHub CLI:
 
 ```bash
 gh release create vX.Y.Z GX6-Sound-vX.Y.Z.apk SHA256SUMS.txt \
-  --title "GX6 Sound vX.Y.Z" \
+  --title "Tune GX6 vX.Y.Z" \
   --notes-file RELEASE-NOTES-vX.Y.Z.md
 ```
 

@@ -1,4 +1,4 @@
-// GX6 Sound — preset curves + band interpolation (pure Kotlin, testable).
+// Tune GX6 — preset curves + band interpolation (pure Kotlin, testable).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Honest note: the GX Signature curves are premium flagship-style warm

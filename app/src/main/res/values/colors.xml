@@ -1,18 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound colours — mirror of ui/GxTheme.kt. Brand: red G, green X, near-black.
-     Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
+<!-- Tune GX6 colours — mirror of ui/GxTheme.kt (GX Design System
+     tokens). Dark is the default look; light is the same tokens
+     remapped. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free,
+     unlimited. -->
 <resources>
-    <color name="gx_bg">#0B0B0D</color>
-    <color name="gx_bg_deep">#060607</color>
-    <color name="gx_surface">#16181D</color>
-    <color name="gx_surface_elevated">#1E2128</color>
-    <color name="gx_border">#2A2E37</color>
-    <color name="gx_brand_red">#E31B23</color>
-    <color name="gx_brand_red_bright">#F04A52</color>
-    <color name="gx_brand_green">#2FA97C</color>
-    <color name="gx_brand_green_bright">#3ECF97</color>
-    <color name="gx_text_primary">#F5F7FA</color>
-    <color name="gx_text_secondary">#B8BEC9</color>
-    <color name="gx_text_muted">#9AA3B2</color>
-    <color name="ic_launcher_background">#0B0B0D</color>
+    <!-- Dark palette -->
+    <color name="gx_dark_bg">#070A12</color>
+    <color name="gx_dark_surface">#11161F</color>
+    <color name="gx_dark_surface_bar">#0D1219</color>
+    <color name="gx_dark_border">#232D3D</color>
+    <color name="gx_dark_red">#E8262D</color>
+    <color name="gx_dark_red_strong">#D81F26</color>
+    <color name="gx_dark_green">#22C55E</color>
+    <color name="gx_dark_text_primary">#F2F5F9</color>
+    <color name="gx_dark_text_secondary">#A8B3C2</color>
+    <color name="gx_dark_text_muted">#7C8798</color>
+    <!-- Light palette -->
+    <color name="gx_light_bg">#F7F8FA</color>
+    <color name="gx_light_surface">#FFFFFF</color>
+    <color name="gx_light_surface_bar">#FFFFFF</color>
+    <color name="gx_light_border">#D9DEE7</color>
+    <color name="gx_light_red">#B91C1C</color>
+    <color name="gx_light_green">#15803D</color>
+    <color name="gx_light_text_primary">#111827</color>
+    <color name="gx_light_text_secondary">#475569</color>
+    <color name="gx_light_text_muted">#64748B</color>
+    <!-- Legacy names kept for the widget / launcher background -->
+    <color name="gx_bg">#070A12</color>
+    <color name="gx_bg_deep">#070A12</color>
+    <color name="gx_surface">#11161F</color>
+    <color name="gx_surface_elevated">#1A2230</color>
+    <color name="gx_border">#232D3D</color>
+    <color name="gx_brand_red">#E8262D</color>
+    <color name="gx_brand_red_bright">#FF3B30</color>
+    <color name="gx_brand_green">#22C55E</color>
+    <color name="gx_brand_green_bright">#22C55E</color>
+    <color name="gx_text_primary">#F2F5F9</color>
+    <color name="gx_text_secondary">#A8B3C2</color>
+    <color name="gx_text_muted">#7C8798</color>
+    <color name="ic_launcher_background">#070A12</color>
 </resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound — premium flagship-style warm tuning for Android speakers.
+<!-- Tune GX6 — premium flagship-style warm tuning for Android speakers.
      Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -7,7 +7,7 @@
 
     <!-- Privacy-minimal: only what tuning needs, plus the updater.
          INTERNET is used only to check GitHub Releases for a newer
-         GX6 Sound and download it — no tracking, analytics or
+         Tune GX6 and download it — no tracking, analytics or
          account, and no audio/messages/contacts are scanned.
          REQUEST_INSTALL_PACKAGES lets Android show its install
          prompt for a downloaded update; the user still taps Install

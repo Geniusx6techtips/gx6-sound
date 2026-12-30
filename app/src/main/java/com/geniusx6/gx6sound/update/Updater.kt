@@ -1,6 +1,6 @@
-// GX6 Sound — in-app updater, network + download (v1.2.0).
+// Tune GX6 — in-app updater, network + download (v1.2.0).
 //
-// Checks GitHub Releases for a newer GX6 Sound and downloads the APK.
+// Checks GitHub Releases for a newer Tune GX6 and downloads the APK.
 // Framework only (HttpURLConnection), no third-party libraries. The pure
 // parsing/comparison logic is in UpdateLogic.kt. Installing is done by
 // Android's own installer prompt — a sideloaded app cannot install
@@ -55,7 +55,7 @@ object Updater {
                     rateLimited = true
                 )
                 404 -> UpdateCheck.Err(
-                    "No GX6 Sound release found on GitHub yet. Try again later."
+                    "No Tune GX6 release found on GitHub yet. Try again later."
                 )
                 else -> UpdateCheck.Err(
                     "Couldn't check for updates — GitHub answered $code. Try again later."
@@ -115,7 +115,7 @@ object Updater {
                     }
                 }
             }
-            // Sanity: a real GX6 Sound APK is far bigger than this, and
+            // Sanity: a real Tune GX6 APK is far bigger than this, and
             // when GitHub told us the size it must match exactly.
             if (done < 100_000) return null
             if (asset.sizeBytes > 0 && done != asset.sizeBytes) return null

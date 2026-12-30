@@ -1,4 +1,4 @@
-// GX6 Sound — tab state, privacy facts and safety rules (pure Kotlin).
+// Tune GX6 — tab state, privacy facts and safety rules (pure Kotlin).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 
@@ -34,7 +34,7 @@ data class TabState(val selected: GxTab = GxTab.HOME) {
  */
 object PrivacyInfo {
 
-    /** Every permission GX6 Sound declares. Nothing else. */
+    /** Every permission Tune GX6 declares. Nothing else. */
     val PERMISSIONS = listOf(
         "android.permission.INTERNET",
         "android.permission.REQUEST_INSTALL_PACKAGES",
@@ -53,19 +53,19 @@ object PrivacyInfo {
         "Which audio effects your phone supports"
     )
 
-    /** Things GX6 Sound never reads, stated plainly in the app. */
+    /** Things Tune GX6 never reads, stated plainly in the app. */
     val NEVER_READS = listOf(
         "Messages", "Contacts", "Photos", "Location", "Files",
         "Call history", "Other apps' data"
     )
 
     const val CARD_TEXT =
-        "GX6 Sound scans only what tuning needs: your phone model, " +
+        "Tune GX6 scans only what tuning needs: your phone model, " +
             "Android version, audio outputs/speakers, equaliser bands " +
             "and which audio effects your phone supports.\n\n" +
             "It never reads messages, contacts, photos, location or " +
             "files, and your audio is never scanned or sent anywhere. " +
-            "Internet is used only to check GitHub for GX6 Sound " +
+            "Internet is used only to check GitHub for Tune GX6 " +
             "updates and download one if you tap Download & install. " +
             "No account, no ads, no tracking or analytics, free and " +
             "unlimited."
@@ -106,4 +106,46 @@ object SafetyRules {
     ): Int =
         if (gamingVirtualizerOff && profile.presetName == Presets.GAMING.presetName) 0
         else profile.virtualizer.coerceIn(0, 1000)
+}
+
+/**
+ * v1.3.0 one-time tip card (Home). "Got it" (or the ✕) dismisses it
+ * for good; "Show next time" hides it for this launch only, so it
+ * comes back next open. Settings → General → Show tips again resets
+ * the permanent dismissal. Pure logic so it is unit-tested.
+ */
+object TipsLogic {
+    const val TITLE = "Quick tips"
+    val BULLETS = listOf(
+        "Flip the big A/B switch to hear GX6 tuning vs your original sound.",
+        "Turn off your phone maker's own sound effects so only Tune GX6 is tuning.",
+        "Volume Boost is yours to set — Settings has an optional safety cap."
+    )
+    const val GOT_IT = "Got it"
+    const val SHOW_NEXT_TIME = "Show next time"
+
+    fun shouldShow(dismissedForever: Boolean, hiddenThisLaunch: Boolean): Boolean =
+        !dismissedForever && !hiddenThisLaunch
+}
+
+/**
+ * v1.3.0 appearance choice (Settings → Appearance). Dark is the GX
+ * default look; System follows the phone, Light/Dark pin it.
+ */
+enum class Appearance(val key: String, val label: String) {
+    SYSTEM("system", "System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark");
+
+    /** Resolve to dark-or-not given the phone's current night mode. */
+    fun isDark(systemNight: Boolean): Boolean = when (this) {
+        SYSTEM -> systemNight
+        LIGHT -> false
+        DARK -> true
+    }
+
+    companion object {
+        fun fromKey(key: String?): Appearance =
+            values().firstOrNull { it.key == key } ?: SYSTEM
+    }
 }

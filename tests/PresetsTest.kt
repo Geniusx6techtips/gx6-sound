@@ -1,7 +1,8 @@
-// GX6 Sound — pure-JVM tests for preset curves/interpolation.
+// Tune GX6 — pure-JVM tests for preset curves/interpolation.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence.
 package com.geniusx6.gx6sound
 
+import com.geniusx6.gx6sound.audio.Appearance
 import com.geniusx6.gx6sound.audio.Backup
 import com.geniusx6.gx6sound.audio.BackupData
 import com.geniusx6.gx6sound.audio.GainStaging
@@ -9,6 +10,7 @@ import com.geniusx6.gx6sound.audio.GxTab
 import com.geniusx6.gx6sound.audio.PrivacyInfo
 import com.geniusx6.gx6sound.audio.SafetyRules
 import com.geniusx6.gx6sound.audio.TabState
+import com.geniusx6.gx6sound.audio.TipsLogic
 import com.geniusx6.gx6sound.audio.OutputType
 import com.geniusx6.gx6sound.audio.PresetShare
 import com.geniusx6.gx6sound.audio.Presets
@@ -353,7 +355,7 @@ fun main() {
         PrivacyInfo.SCAN_READS.size == 4)
     expect("privacy card says internet only for updates",
         PrivacyInfo.CARD_TEXT.contains(
-            "Internet is used only to check GitHub for GX6 Sound updates"))
+            "Internet is used only to check GitHub for Tune GX6 updates"))
     expect("privacy card says no tracking or analytics",
         PrivacyInfo.CARD_TEXT.contains("no tracking or analytics"))
     expect("privacy card says audio never scanned",
@@ -410,7 +412,7 @@ fun main() {
     expect("junk version not newer", !UpdateLogic.isNewer("banana", "1.2.0"))
     expect("clean version", UpdateLogic.cleanVersion("v1.2.0") == "1.2.0")
 
-    // ---- v1.2.0 updater: only the exact GX6 Sound asset ----
+    // ---- v1.2.0 updater: only the exact GX6-Sound asset (name unchanged by the Tune GX6 rename) ----
     val good = ReleaseAsset(
         "GX6-Sound-v1.2.0.apk",
         "https://github.com/Geniusx6techtips/gx6-sound/releases/" +
@@ -473,7 +475,43 @@ fun main() {
     expect("empty notes, empty summary",
         UpdateLogic.notesSummary("") == "")
     expect("changelog newest first",
-        ChangelogInfo.ENTRIES.first().first == "v1.2.0")
+        ChangelogInfo.ENTRIES.first().first == "v1.3.0")
+    expect("changelog v1.3.0 polish",
+        ChangelogInfo.text().contains("light and dark"))
+    expect("changelog keeps v1.2.0 updater entry",
+        ChangelogInfo.ENTRIES.any { it.first == "v1.2.0" })
+
+    // ---- v1.3.0 tips: Got it forever, Show next time per-launch ----
+    expect("tip shows first run", TipsLogic.shouldShow(false, false))
+    expect("tip Got it hides forever", !TipsLogic.shouldShow(true, false))
+    expect("tip Show next time hides this launch",
+        !TipsLogic.shouldShow(false, true))
+    expect("tip dismissed+hidden stays hidden",
+        !TipsLogic.shouldShow(true, true))
+    expect("tip buttons labelled",
+        TipsLogic.GOT_IT == "Got it" &&
+            TipsLogic.SHOW_NEXT_TIME == "Show next time")
+    expect("tip bullets present", TipsLogic.BULLETS.size == 3)
+
+    // ---- v1.3.0 appearance: system/light/dark ----
+    expect("appearance system follows night",
+        Appearance.SYSTEM.isDark(true) && !Appearance.SYSTEM.isDark(false))
+    expect("appearance light pinned", !Appearance.LIGHT.isDark(true))
+    expect("appearance dark pinned", Appearance.DARK.isDark(false))
+    expect("appearance key round-trip",
+        Appearance.fromKey("light") == Appearance.LIGHT &&
+            Appearance.fromKey("dark") == Appearance.DARK &&
+            Appearance.fromKey("system") == Appearance.SYSTEM)
+    expect("appearance unknown falls back system",
+        Appearance.fromKey("banana") == Appearance.SYSTEM &&
+            Appearance.fromKey(null) == Appearance.SYSTEM)
+
+    // ---- v1.3.0 updater still exact for the new version ----
+    expect("1.3.0 newer than 1.2.0", UpdateLogic.isNewer("1.3.0", "1.2.0"))
+    val v130 = ReleaseAsset("GX6-Sound-v1.3.0.apk",
+        "https://example.com/GX6-Sound-v1.3.0.apk", 1234567)
+    expect("v1.3.0 exact asset picked",
+        UpdateLogic.selectApkAsset(listOf(good, v130), "1.3.0") == v130)
     expect("changelog mentions in-app updates",
         ChangelogInfo.text().contains("In-app updates"))
     expect("changelog keeps history",

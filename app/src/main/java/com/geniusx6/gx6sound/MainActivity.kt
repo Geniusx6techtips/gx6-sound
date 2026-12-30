@@ -1,8 +1,11 @@
-// GX6 Sound — main screen: bottom-nav tabs (Home, Presets, Equaliser,
-// Scan, Settings) over the global-effects engine. v1.2.0 adds an
+// Tune GX6 — main screen: bottom-nav tabs (Home, Presets, Equaliser,
+// Scan, Settings) over the global-effects engine. v1.2.0 added an
 // in-app updater that checks GitHub Releases in the background
 // (throttled, never blocking EQ/audio) and can download + hand an
-// update to Android's installer.
+// update to Android's installer. v1.3.0 is the GX design-system
+// polish: consistent bars/cards/buttons/type/spacing, light + dark,
+// loading/empty/error states, one-time tips, subtle motion — the EQ
+// engine, presets and updater are unchanged.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Premium flagship-style warm tuning. Honest promise, said plainly in
@@ -17,6 +20,8 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -39,6 +44,7 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.geniusx6.gx6sound.audio.Appearance
 import com.geniusx6.gx6sound.audio.CurvePoint
 import com.geniusx6.gx6sound.audio.GainStaging
 import com.geniusx6.gx6sound.audio.GxTab
@@ -57,6 +63,7 @@ import com.geniusx6.gx6sound.audio.SoundProfile
 import com.geniusx6.gx6sound.audio.SoundService
 import com.geniusx6.gx6sound.audio.TabState
 import com.geniusx6.gx6sound.audio.TestTone
+import com.geniusx6.gx6sound.audio.TipsLogic
 import com.geniusx6.gx6sound.data.Prefs
 import com.geniusx6.gx6sound.update.ApkProvider
 import com.geniusx6.gx6sound.update.ChangelogInfo
@@ -68,10 +75,15 @@ import java.io.File
 import java.util.concurrent.Executors
 import com.geniusx6.gx6sound.ui.EqCurveView
 import com.geniusx6.gx6sound.ui.Gx
+import com.geniusx6.gx6sound.ui.cardBackground
 import com.geniusx6.gx6sound.ui.chip
 import com.geniusx6.gx6sound.ui.dp
+import com.geniusx6.gx6sound.ui.fadeOut
+import com.geniusx6.gx6sound.ui.fadeRiseIn
 import com.geniusx6.gx6sound.ui.label
+import com.geniusx6.gx6sound.ui.pressFeedback
 import com.geniusx6.gx6sound.ui.rounded
+import com.geniusx6.gx6sound.ui.setCardState
 import com.geniusx6.gx6sound.ui.setChipState
 
 class MainActivity : Activity() {
@@ -127,9 +139,26 @@ class MainActivity : Activity() {
     private var updateStatusView: TextView? = null
     private var updateCheckButton: Button? = null
 
+    // v1.3.0 polish state.
+    private var tipHiddenThisLaunch = false
+    private var tipCardView: View? = null
+    private var headerStatusPill: TextView? = null
+    private var scanSpinner: ProgressBar? = null
+    private var rescanButton: TextView? = null
+    private var scanning = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        // Appearance first, before any view exists: remap the GX
+        // palette and the XML theme (dialogs, system bars) together.
+        val systemNight = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val dark = Appearance.fromKey(prefs.appearanceKey).isDark(systemNight)
+        Gx.applyTheme(dark)
+        setTheme(if (dark) R.style.Theme_GX6Sound_Dark
+                 else R.style.Theme_GX6Sound_Light)
         tabState = TabState(
             GxTab.fromKey(
                 savedInstanceState?.getString("tab") ?: prefs.selectedTabKey
@@ -138,7 +167,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         selectTab(tabState.selected)
         requestNotificationPermission()
-        statusText.text = "Attaching audio effects…"
+        statusText.text = "◌  Attaching audio effects…"
         SoundEngine.start(this)
         if (SoundEngine.masterOn) runCatching { SoundService.start(this) }
         runScan()
@@ -175,7 +204,7 @@ class MainActivity : Activity() {
             } else if (file != null) {
                 setUpdateStatus(
                     "Update downloaded, but Android still needs your OK " +
-                        "to let GX6 Sound install it. Tap \u201cCheck for " +
+                        "to let Tune GX6 install it. Tap \u201cCheck for " +
                         "updates\u201d and try again when you're ready."
                 )
                 Toast.makeText(this,
@@ -247,35 +276,74 @@ class MainActivity : Activity() {
 
     private fun pageBody(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(20), dp(16), dp(20), dp(28))
+        setPadding(dp(Gx.Space.xl), dp(Gx.Space.lg), dp(Gx.Space.xl), dp(32))
     }
 
     private fun header(): View {
+        // Top app bar (DESIGN.md §8.5): logo mark + name left,
+        // live status pill right, one plain-English line under.
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(4))
+            setPadding(dp(Gx.Space.xl), dp(Gx.Space.lg), dp(Gx.Space.xl), dp(Gx.Space.sm))
             setBackgroundColor(Gx.Color.bg)
         }
-        val title = label("", 30f, Gx.Color.textPrimary, bold = true,
-            gravity = Gravity.START)
-        title.text = SpannableString("GX6 Sound").apply {
-            setSpan(ForegroundColorSpan(Gx.Color.brandRedBright), 0, 1,
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val mark = label("6", 20f, Gx.Color.onAccent, bold = true).apply {
+            background = rounded(Gx.Color.brandRedStrong, Gx.Radius.md)
+            gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        row.addView(mark, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val title = label("", Gx.Type.headline, Gx.Color.textPrimary,
+            bold = true, gravity = Gravity.START)
+        title.text = SpannableString("Tune GX6").apply {
+            setSpan(ForegroundColorSpan(Gx.Color.brandRedBright), 5, 6,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(ForegroundColorSpan(Gx.Color.brandGreenBright), 1, 2,
+            setSpan(ForegroundColorSpan(Gx.Color.brandGreenBright), 6, 7,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        box.addView(title)
+        title.setPadding(dp(Gx.Space.md), 0, 0, 0)
+        if (Build.VERSION.SDK_INT >= 28) title.isAccessibilityHeading = true
+        row.addView(title, LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        headerStatusPill = label("●  GX6 ON", Gx.Type.caption,
+            Gx.Color.brandGreenBright, bold = true).apply {
+            background = rounded(Gx.Color.surfaceElevated,
+                Gx.Radius.pill, Gx.Color.border)
+            setPadding(dp(Gx.Space.md), dp(Gx.Space.sm),
+                dp(Gx.Space.md), dp(Gx.Space.sm))
+            minHeight = dp(32)
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        row.addView(headerStatusPill)
+        box.addView(row)
+        box.addView(spacer(Gx.Space.sm))
         box.addView(label(
             "Premium flagship-style warm tuning — free, unlimited, no ads.",
-            14f, Gx.Color.textSecondary, gravity = Gravity.START))
+            Gx.Type.bodySmall, Gx.Color.textSecondary, gravity = Gravity.START))
         return box
     }
 
     private fun bottomNav(): View {
+        // Bottom bar (DESIGN.md §8.5): surface-1 + top stroke.
+        // Every item is a full-height 64dp target (≥48dp, §11).
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Gx.Color.surfaceBar)
+        }
+        wrap.addView(View(this).apply {
+            setBackgroundColor(Gx.Color.border)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+        })
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Gx.Color.surface)
-            setPadding(dp(6), dp(6), dp(6), dp(10))
+            setPadding(dp(Gx.Space.sm), dp(Gx.Space.sm),
+                dp(Gx.Space.sm), dp(Gx.Space.md))
         }
         GxTab.values().forEach { tab ->
             val item = LinearLayout(this).apply {
@@ -283,12 +351,19 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
+                minimumHeight = dp(64)
                 contentDescription = "${tab.label} tab"
-                setPadding(dp(4), dp(6), dp(4), dp(6))
+                setPadding(dp(Gx.Space.xs), dp(Gx.Space.sm),
+                    dp(Gx.Space.xs), dp(Gx.Space.sm))
                 setOnClickListener { selectTab(tab) }
+                pressFeedback()
             }
-            item.addView(label(tab.symbol, 20f, Gx.Color.textMuted))
-            item.addView(label(tab.label, 12f, Gx.Color.textMuted, bold = true))
+            item.addView(label(tab.symbol, 20f, Gx.Color.textMuted).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+            item.addView(spacer(2))
+            item.addView(label(tab.label, Gx.Type.caption,
+                Gx.Color.textMuted, bold = true))
             navItems[tab] = item
             bar.addView(
                 item,
@@ -296,15 +371,18 @@ class MainActivity : Activity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             )
         }
-        return bar
+        wrap.addView(bar)
+        return wrap
     }
 
     private fun selectTab(tab: GxTab) {
+        val changed = tabState.selected != tab
         tabState = tabState.select(tab)
         prefs.selectedTabKey = tab.key
         tabPages.forEach { (t, page) ->
             page.visibility = if (tabState.isVisible(t)) View.VISIBLE else View.GONE
         }
+        if (changed) tabPages[tab]?.fadeRiseIn()
         navItems.forEach { (t, item) ->
             val active = t == tab
             item.background = if (active) {
@@ -316,6 +394,8 @@ class MainActivity : Activity() {
                 )
             }
             item.isSelected = active
+            item.contentDescription =
+                "${t.label} tab" + if (active) ", selected" else ""
         }
     }
 
@@ -323,6 +403,7 @@ class MainActivity : Activity() {
 
     private fun homePage(): LinearLayout {
         val body = pageBody()
+        tipCard()?.let { body.addView(it); body.addView(spacer(14)) }
         body.addView(abToggle())
         body.addView(spacer(14))
         body.addView(statusCard())
@@ -339,6 +420,72 @@ class MainActivity : Activity() {
         return body
     }
 
+    /**
+     * One-time tip card (v1.3.0): "Got it" dismisses forever,
+     * "Show next time" hides for this launch only. Settings →
+     * General → Show tips again brings it back.
+     */
+    private fun tipCard(): View? {
+        if (!TipsLogic.shouldShow(prefs.tipDismissed, tipHiddenThisLaunch)) {
+            return null
+        }
+        val card = card()
+        card.background = rounded(Gx.Color.surface, Gx.Radius.lg,
+            Gx.Color.brandGreen, strokeDp = 1)
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(
+            label("💡  " + TipsLogic.TITLE, Gx.Type.body,
+                Gx.Color.textPrimary, bold = true, gravity = Gravity.START),
+            LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(label("✕", Gx.Type.body, Gx.Color.textSecondary).apply {
+            gravity = Gravity.CENTER
+            minWidth = dp(Gx.MIN_TOUCH_DP)
+            minHeight = dp(Gx.MIN_TOUCH_DP)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Dismiss tips"
+            setOnClickListener { dismissTipForever() }
+            pressFeedback()
+        })
+        card.addView(head)
+        TipsLogic.BULLETS.forEach { bullet ->
+            card.addView(spacer(Gx.Space.sm))
+            card.addView(label("•  $bullet", Gx.Type.bodySmall,
+                Gx.Color.textSecondary, gravity = Gravity.START).apply {
+                setLineSpacing(0f, 1.3f)
+            })
+        }
+        card.addView(spacer(Gx.Space.md))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        actions.addView(secondaryButton(TipsLogic.SHOW_NEXT_TIME,
+            "Hide tips for now, show them again next time") {
+            tipHiddenThisLaunch = true
+            tipCardView?.fadeOut { tipCardView?.visibility = View.GONE }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(Gx.MIN_TOUCH_DP))
+            .apply { marginEnd = dp(Gx.Space.sm) })
+        actions.addView(primaryButton(TipsLogic.GOT_IT,
+            "Got it, do not show these tips again") {
+            dismissTipForever()
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(52)))
+        card.addView(actions)
+        tipCardView = card
+        return card
+    }
+
+    private fun dismissTipForever() {
+        prefs.tipDismissed = true
+        tipCardView?.fadeOut { tipCardView?.visibility = View.GONE }
+    }
+
     private fun abToggle(): View {
         abButton = Button(this).apply {
             textSize = 18f
@@ -350,6 +497,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 setMaster(!SoundEngine.masterOn)
             }
+            pressFeedback()
         }
         return abButton
     }
@@ -364,12 +512,14 @@ class MainActivity : Activity() {
 
     private fun statusCard(): View {
         val card = card()
-        card.addView(label("NOW PLAYING THROUGH", 11f, Gx.Color.textMuted,
+        card.addView(label("NOW PLAYING THROUGH", Gx.Type.caption, Gx.Color.textSecondary,
             bold = true, gravity = Gravity.START))
         card.addView(spacer(6))
         statusText = label("Loading…", 14f, Gx.Color.textPrimary,
             gravity = Gravity.START)
         statusText.setLineSpacing(0f, 1.3f)
+        statusText.accessibilityLiveRegion =
+            View.ACCESSIBILITY_LIVE_REGION_POLITE
         card.addView(statusText)
         return card
     }
@@ -411,12 +561,13 @@ class MainActivity : Activity() {
         card.addView(boostLabel)
         card.addView(spacer(4))
         card.addView(label(
-            "How much louder than stock GX6 Sound plays. Default +5 dB — " +
+            "How much louder than stock Tune GX6 plays. Default +5 dB — " +
                 "equal or slightly louder than bypass, never quieter. " +
                 "Saved separately for speaker, headphones and Bluetooth.",
             13f, Gx.Color.textSecondary, gravity = Gravity.START))
         card.addView(spacer(8))
         boostSlider = SeekBar(this).apply {
+            tintSlider(this)
             max = 120 // 0..+12.0 dB in 0.1 dB steps
             contentDescription = "Volume boost, decibels over stock"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -486,8 +637,9 @@ class MainActivity : Activity() {
             minHeight = dp(56)
             setTextColor(Gx.Color.textPrimary)
             background = rounded(Gx.Color.surfaceElevated, Gx.Radius.md,
-                Gx.Color.borderStrong)
+                Gx.Color.border)
             contentDescription = "Play or stop the built-in test sound"
+            pressFeedback()
             setOnClickListener {
                 val playing = TestTone.toggle()
                 text = if (playing) "■  Stop test sound"
@@ -507,7 +659,7 @@ class MainActivity : Activity() {
             "Turn OFF your phone maker's own sound effects (for example " +
                 "Dolby Atmos and the built-in equaliser in Sound quality " +
                 "and effects). Two tunings stacked fight each other and " +
-                "sound worse — GX6 Sound should be the only one running.",
+                "sound worse — Tune GX6 should be the only one running.",
             13f, Gx.Color.textSecondary, gravity = Gravity.START).apply {
             setLineSpacing(0f, 1.3f)
         })
@@ -574,7 +726,9 @@ class MainActivity : Activity() {
                     minHeight = dp(72)
                     isClickable = true
                     isFocusable = true
+                    background = cardBackground(false)
                     contentDescription = "Preset ${preset.presetName}. $desc"
+                    pressFeedback()
                     setOnClickListener {
                         SoundEngine.setProfile(preset)
                         if (!SoundEngine.masterOn) setMaster(true)
@@ -609,8 +763,10 @@ class MainActivity : Activity() {
             setHintTextColor(Gx.Color.textMuted)
             background = rounded(Gx.Color.surfaceElevated, Gx.Radius.md,
                 Gx.Color.border)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            minHeight = dp(52)
+            setPadding(dp(Gx.Space.lg), dp(Gx.Space.md),
+                dp(Gx.Space.lg), dp(Gx.Space.md))
+            minHeight = dp(56)
+            textSize = 16f
             contentDescription = "Custom preset name"
         }
         card.addView(nameInput)
@@ -633,9 +789,9 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
         row.addView(chip("Export current") {
             shareText(
-                "GX6 Sound preset: " + SoundEngine.profile.presetName,
+                "Tune GX6 preset: " + SoundEngine.profile.presetName,
                 PresetShare.export(SoundEngine.profile),
-                "Share GX6 Sound preset"
+                "Share Tune GX6 preset"
             )
         }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
         row.addView(chip("Import") { showImportDialog() },
@@ -660,8 +816,16 @@ class MainActivity : Activity() {
 
     private fun showImportDialog() {
         val input = EditText(this).apply {
-            hint = "Paste a GX6 Sound preset here"
+            hint = "Paste a Tune GX6 preset here"
             minLines = 4
+            textSize = 16f
+            setTextColor(Gx.Color.textPrimary)
+            setHintTextColor(Gx.Color.textMuted)
+            background = rounded(Gx.Color.surfaceElevated, Gx.Radius.md,
+                Gx.Color.border)
+            setPadding(dp(Gx.Space.lg), dp(Gx.Space.md),
+                dp(Gx.Space.lg), dp(Gx.Space.md))
+            contentDescription = "Paste a Tune GX6 preset here"
         }
         AlertDialog.Builder(this)
             .setTitle("Import preset")
@@ -669,9 +833,15 @@ class MainActivity : Activity() {
             .setPositiveButton("Import") { _, _ ->
                 val imported = PresetShare.import(input.text.toString())
                 if (imported == null) {
-                    Toast.makeText(this,
-                        "That text is not a GX6 Sound preset",
-                        Toast.LENGTH_LONG).show()
+                    AlertDialog.Builder(this)
+                        .setTitle("Couldn't import that preset")
+                        .setMessage(
+                            "That text is not a Tune GX6 preset, so " +
+                                "nothing was changed. Copy the whole " +
+                                "preset text from whoever shared it " +
+                                "and paste it again.")
+                        .setPositiveButton("OK", null)
+                        .show()
                 } else {
                     prefs.saveCustomPreset(imported)
                     SoundEngine.setProfile(imported)
@@ -690,9 +860,20 @@ class MainActivity : Activity() {
         customContainer.removeAllViews()
         val customs = prefs.listCustomPresets()
         if (customs.isEmpty()) {
+            // Empty state: icon, title, one plain line (DESIGN.md §9).
+            customContainer.addView(label("♪", 32f, Gx.Color.textMuted)
+                .apply {
+                    importantForAccessibility =
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                })
+            customContainer.addView(spacer(Gx.Space.sm))
+            customContainer.addView(label("No saved presets yet",
+                Gx.Type.body, Gx.Color.textPrimary, bold = true))
+            customContainer.addView(spacer(Gx.Space.xs))
             customContainer.addView(label(
-                "No saved presets yet — tune, name it, tap Save current.",
-                13f, Gx.Color.textMuted, gravity = Gravity.START))
+                "Tune the sound your way, give it a name above, " +
+                    "then tap Save current.",
+                Gx.Type.bodySmall, Gx.Color.textSecondary))
             return
         }
         customs.forEach { preset ->
@@ -706,8 +887,8 @@ class MainActivity : Activity() {
                 refresh(rebuildEq = true)
             }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
             row.addView(chip("Share") {
-                shareText("GX6 Sound preset: " + preset.presetName,
-                    PresetShare.export(preset), "Share GX6 Sound preset")
+                shareText("Tune GX6 preset: " + preset.presetName,
+                    PresetShare.export(preset), "Share Tune GX6 preset")
             }.apply { contentDescription = "Share preset " + preset.presetName })
             row.addView(View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(8), dp(48))
@@ -819,6 +1000,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(dp(150), LinearLayout.LayoutParams.WRAP_CONTENT)
         )
         val slider = SeekBar(this).apply {
+            tintSlider(this)
             this.max = max
             contentDescription = name
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -850,8 +1032,14 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
+        row.minimumHeight = dp(56)
         val sw = Switch(this).apply {
+            thumbTintList = ColorStateList.valueOf(Gx.Color.textPrimary)
+            trackTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Gx.Color.brandGreen, Gx.Color.surfaceElevated))
             contentDescription = name
+            minHeight = dp(Gx.MIN_TOUCH_DP)
             setOnCheckedChangeListener { _, checked ->
                 if (!suppressSliderEvents) onChange(checked)
             }
@@ -888,9 +1076,20 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
-        titleRow.addView(chip("Rescan") { runScan(); refresh(rebuildEq = false) }
-            .apply { contentDescription = "Rescan phone and speakers" })
+        rescanButton = chip("Rescan") {
+            runScan(); refresh(rebuildEq = false)
+        }.apply { contentDescription = "Rescan phone and speakers" }
+        titleRow.addView(rescanButton)
         card.addView(titleRow)
+        card.addView(spacer(6))
+        scanSpinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList =
+                ColorStateList.valueOf(Gx.Color.brandGreenBright)
+            contentDescription = "Scanning your phone and speakers"
+            visibility = View.GONE
+        }
+        card.addView(scanSpinner, LinearLayout.LayoutParams(dp(32), dp(32)))
         card.addView(spacer(6))
         scanText = label("Scanning your phone and speakers…", 13f,
             Gx.Color.textSecondary, gravity = Gravity.START)
@@ -915,7 +1114,7 @@ class MainActivity : Activity() {
 
     private fun privacyCard(): View {
         val card = card()
-        card.addView(label("What GX6 Sound scans — and never scans", 16f,
+        card.addView(label("What Tune GX6 scans — and never scans", 16f,
             Gx.Color.textPrimary, bold = true, gravity = Gravity.START))
         card.addView(spacer(8))
         card.addView(label(PrivacyInfo.CARD_TEXT, 13f,
@@ -934,21 +1133,41 @@ class MainActivity : Activity() {
     }
 
     private fun runScan() {
-        val report = PhoneScan.scan(this)
-        prefs.hasScanned = true
+        if (scanning) return
+        scanning = true
+        // Honest loading state: spinner + plain words, Rescan
+        // disabled until the report is in (DESIGN.md §9).
+        scanSpinner?.visibility = View.VISIBLE
+        rescanButton?.isEnabled = false
+        rescanButton?.alpha = 0.4f
         if (::scanText.isInitialized) {
-            scanText.text = report.lines.joinToString("\n")
+            scanText.text = "Scanning your phone and speakers…"
         }
-        recommendation = Recommend.forScan(report.summary)
-        val text = recommendation!!.headline + "\n" + recommendation!!.reason
-        if (::recommendText.isInitialized) recommendText.text = text
-        if (::homeRecommendText.isInitialized) homeRecommendText.text = text
+        main.postDelayed({
+            val report = PhoneScan.scan(this)
+            prefs.hasScanned = true
+            if (::scanText.isInitialized) {
+                scanText.text = report.lines.joinToString("\n")
+            }
+            recommendation = Recommend.forScan(report.summary)
+            val text = recommendation!!.headline + "\n" + recommendation!!.reason
+            if (::recommendText.isInitialized) recommendText.text = text
+            if (::homeRecommendText.isInitialized) homeRecommendText.text = text
+            scanning = false
+            scanSpinner?.visibility = View.GONE
+            rescanButton?.isEnabled = true
+            rescanButton?.alpha = 1f
+            refresh(rebuildEq = false)
+        }, 350)
     }
 
     // --------------------------------------------------------- Settings
 
     private fun settingsPage(): LinearLayout {
         val body = pageBody()
+        body.addView(sectionTitle("APPEARANCE"))
+        body.addView(appearanceCard())
+        body.addView(spacer(18))
         body.addView(sectionTitle("PRIVACY"))
         body.addView(privacyCard())
         body.addView(spacer(18))
@@ -969,6 +1188,46 @@ class MainActivity : Activity() {
         return body
     }
 
+    /** Light / dark / follow-the-phone (v1.3.0). */
+    private fun appearanceCard(): View {
+        val card = card()
+        card.addView(label(
+            "Dark is the GX look. System follows your phone's " +
+                "light/dark setting; Light and Dark pin it here. " +
+                "Your tuning and presets don't change.",
+            Gx.Type.bodySmall, Gx.Color.textSecondary,
+            gravity = Gravity.START).apply {
+            setLineSpacing(0f, 1.3f)
+        })
+        card.addView(spacer(Gx.Space.md))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val current = Appearance.fromKey(prefs.appearanceKey)
+        Appearance.values().forEachIndexed { index, option ->
+            val active = option == current
+            row.addView(chip(option.label, active = active) {
+                if (Appearance.fromKey(prefs.appearanceKey) != option) {
+                    prefs.appearanceKey = option.key
+                    Toast.makeText(this,
+                        "Appearance: " + option.label,
+                        Toast.LENGTH_SHORT).show()
+                    recreate()
+                }
+            }.apply {
+                contentDescription = "Appearance " + option.label +
+                    if (active) ", selected" else ""
+            }, LinearLayout.LayoutParams(0, dp(Gx.MIN_TOUCH_DP), 1f)
+                .apply {
+                    if (index < Appearance.values().size - 1) {
+                        marginEnd = dp(Gx.Space.sm)
+                    }
+                })
+        }
+        card.addView(row)
+        return card
+    }
+
     private fun backupCard(): View {
         val card = card()
         card.addView(label(
@@ -985,13 +1244,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         row.addView(chip("Backup (share text)") {
-            shareText("GX6 Sound backup", prefs.exportBackup(),
-                "Share GX6 Sound backup")
+            shareText("Tune GX6 backup", prefs.exportBackup(),
+                "Share Tune GX6 backup")
         }.apply {
-            contentDescription = "Back up all GX6 Sound settings as text"
+            contentDescription = "Back up all Tune GX6 settings as text"
         }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
         row.addView(chip("Restore") { showRestoreDialog() }.apply {
-            contentDescription = "Restore GX6 Sound settings from backup text"
+            contentDescription = "Restore Tune GX6 settings from backup text"
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         card.addView(row)
         return card
@@ -999,13 +1258,21 @@ class MainActivity : Activity() {
 
     private fun showRestoreDialog() {
         val input = EditText(this).apply {
-            hint = "Paste your GX6 Sound backup here"
+            hint = "Paste your Tune GX6 backup here"
             minLines = 5
+            textSize = 16f
+            setTextColor(Gx.Color.textPrimary)
+            setHintTextColor(Gx.Color.textMuted)
+            background = rounded(Gx.Color.surfaceElevated, Gx.Radius.md,
+                Gx.Color.border)
+            setPadding(dp(Gx.Space.lg), dp(Gx.Space.md),
+                dp(Gx.Space.lg), dp(Gx.Space.md))
+            contentDescription = "Paste your Tune GX6 backup here"
         }
         AlertDialog.Builder(this)
             .setTitle("Restore backup")
             .setMessage(
-                "This replaces all GX6 Sound settings and presets " +
+                "This replaces all Tune GX6 settings and presets " +
                     "with the backup. A backup that doesn't check out " +
                     "changes nothing.")
             .setView(input)
@@ -1022,9 +1289,16 @@ class MainActivity : Activity() {
                     runScan()
                     refresh(rebuildEq = true)
                 } else {
-                    Toast.makeText(this,
-                        "That backup text is not valid — nothing changed",
-                        Toast.LENGTH_LONG).show()
+                    AlertDialog.Builder(this)
+                        .setTitle("Couldn't restore that backup")
+                        .setMessage(
+                            "That backup text didn't check out, so " +
+                                "nothing was changed — your settings " +
+                                "and presets are exactly as they " +
+                                "were. Paste the complete backup " +
+                                "text and try again.")
+                        .setPositiveButton("OK", null)
+                        .show()
                 }
             }
             .setNegativeButton("Cancel", null)
@@ -1047,6 +1321,7 @@ class MainActivity : Activity() {
         })
         card.addView(spacer(8))
         capSlider = SeekBar(this).apply {
+            tintSlider(this)
             max = 120 // 0..+12.0 dB in 0.1 dB steps
             contentDescription = "Maximum volume boost cap, decibels"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1075,7 +1350,7 @@ class MainActivity : Activity() {
         bootSwitch.isChecked = prefs.startOnBoot
         card.addView(spacer(4))
         card.addView(label(
-            "Also: add the GX6 Sound Quick Settings tile (edit your " +
+            "Also: add the Tune GX6 Quick Settings tile (edit your " +
                 "shade tiles) or the home-screen widget for one-tap " +
                 "on/bypass without opening the app. The notification " +
                 "has the same controls while tuning is active.",
@@ -1083,14 +1358,23 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.3f)
         })
         card.addView(spacer(12))
-        card.addView(primaryButton("Replay the 3-step guide",
+        card.addView(secondaryButton("Replay the 3-step guide",
             "Replay the first-run guide") { showFirstRunGuide() })
+        card.addView(spacer(10))
+        card.addView(secondaryButton("Show tips again",
+            "Show the Home tip card again") {
+            prefs.tipDismissed = false
+            tipHiddenThisLaunch = false
+            Toast.makeText(this,
+                "Tips will show on Home again", Toast.LENGTH_SHORT).show()
+            recreate()
+        })
         return card
     }
 
     private fun aboutCard(): View {
         val card = card()
-        card.addView(label("GX6 Sound v${currentVersion()}", 16f, Gx.Color.textPrimary,
+        card.addView(label("Tune GX6 v${currentVersion()}", 16f, Gx.Color.textPrimary,
             bold = true, gravity = Gravity.START))
         card.addView(spacer(6))
         card.addView(label(
@@ -1098,7 +1382,7 @@ class MainActivity : Activity() {
                 "Every preset and feature unlocked for everyone: no " +
                 "account, no ads, no subscriptions, no tracking.\n\n" +
                 "Honest limits: exact flagship sound needs that " +
-                "flagship's hardware — GX6 Sound tunes the character " +
+                "flagship's hardware — Tune GX6 tunes the character " +
                 "toward premium flagship-style warmth, it cannot change " +
                 "your speaker. Some apps use their own audio path and " +
                 "bypass global tuning, and some phone makers override " +
@@ -1111,7 +1395,7 @@ class MainActivity : Activity() {
         })
         card.addView(spacer(12))
         card.addView(label(
-            "GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, " +
+            "Tune GX6 by GeniusX6 (Adhip Pandey) is an independent, " +
                 "unofficial app. It is not affiliated with, endorsed " +
                 "by, or sponsored by Apple, Google, Samsung, or Dolby " +
                 "Laboratories. All product and company names are " +
@@ -1123,19 +1407,21 @@ class MainActivity : Activity() {
                 "and iPhone are trademarks of Apple Inc.\n\n" +
                 "Name protection is separate from the code licence: " +
                 "MIT grants rights to the code, not to the name. " +
-                "\"GX6 Sound\" and the GeniusX6 name identify this " +
+                "\"Tune GX6\" (formerly \"GX6 Sound\") and the " +
+                "GeniusX6 name identify this " +
                 "project and its official releases; forks must not " +
-                "present themselves as GX6 Sound or imply endorsement " +
+                "present themselves as Tune GX6 / GX6 Sound or imply " +
+                "endorsement " +
                 "by GeniusX6 (Adhip Pandey).",
             12f, Gx.Color.textMuted, gravity = Gravity.START).apply {
             setLineSpacing(0f, 1.35f)
         })
         card.addView(spacer(12))
-        card.addView(primaryButton("Open-source licences",
+        card.addView(secondaryButton("Open-source licences",
             "Show open-source licences") { showLicences() })
         card.addView(spacer(10))
-        card.addView(primaryButton("What's new / Changelog",
-            "Show the GX6 Sound changelog") { showChangelog() })
+        card.addView(secondaryButton("What's new / Changelog",
+            "Show the Tune GX6 changelog") { showChangelog() })
         return card
     }
 
@@ -1143,7 +1429,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Open-source licences")
             .setMessage(
-                "GX6 Sound — Copyright (c) 2026 GeniusX6 (Adhip " +
+                "Tune GX6 — Copyright (c) 2026 GeniusX6 (Adhip " +
                     "Pandey). MIT licence (see LICENSE in the repo).\n\n" +
                     "Kotlin standard library — Copyright 2010-2024 " +
                     "JetBrains s.r.o and respective authors and " +
@@ -1155,7 +1441,7 @@ class MainActivity : Activity() {
                     "licence is distributed on an \"AS IS\" BASIS, " +
                     "WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND. " +
                     "The full licence text and notices are in " +
-                    "THIRD-PARTY-LICENSES.md in the GX6 Sound repo.\n\n" +
+                    "THIRD-PARTY-LICENSES.md in the Tune GX6 repo.\n\n" +
                     "No other third-party libraries are bundled. The " +
                     "GX6 family icon is original procedural artwork " +
                     "by GeniusX6 (Adhip Pandey) with no fonts in the " +
@@ -1169,11 +1455,11 @@ class MainActivity : Activity() {
 
     private fun updatesCard(): View {
         val card = card()
-        card.addView(label("GX6 Sound v${currentVersion()}", 16f,
+        card.addView(label("Tune GX6 v${currentVersion()}", 16f,
             Gx.Color.textPrimary, bold = true, gravity = Gravity.START))
         card.addView(spacer(6))
         card.addView(label(
-            "GX6 Sound checks GitHub Releases for a newer version in " +
+            "Tune GX6 checks GitHub Releases for a newer version in " +
                 "the background (at most once every 6 hours) and tells " +
                 "you here if one is found. Updates download inside the " +
                 "app; Android then asks you to tap Install once. Your " +
@@ -1195,19 +1481,19 @@ class MainActivity : Activity() {
         card.addView(status)
         card.addView(spacer(12))
         val checkButton = primaryButton("Check for updates",
-            "Check GitHub for a newer GX6 Sound") { manualUpdateCheck() }
+            "Check GitHub for a newer Tune GX6") { manualUpdateCheck() }
         checkButton.isEnabled = !updateBusy
         updateCheckButton = checkButton
         card.addView(checkButton)
         card.addView(spacer(10))
-        card.addView(primaryButton("What's new / Changelog",
-            "Show the GX6 Sound changelog") { showChangelog() })
+        card.addView(secondaryButton("What's new / Changelog",
+            "Show the Tune GX6 changelog") { showChangelog() })
         return card
     }
 
     private fun showChangelog() {
         AlertDialog.Builder(this)
-            .setTitle("What's new — GX6 Sound")
+            .setTitle("What's new — Tune GX6")
             .setMessage(ChangelogInfo.text())
             .setPositiveButton("Close", null)
             .show()
@@ -1273,12 +1559,16 @@ class MainActivity : Activity() {
         if (updateBusy) return
         updateBusy = true
         updateCheckButton?.isEnabled = false
+        updateCheckButton?.text = "Checking…"
+        updateCheckButton?.alpha = 0.6f
         setUpdateStatus("Checking for updates\u2026")
         updateIo.execute {
             val result = Updater.checkLatest(currentVersion())
             main.post {
                 updateBusy = false
                 updateCheckButton?.isEnabled = true
+                updateCheckButton?.text = "Check for updates"
+                updateCheckButton?.alpha = 1f
                 if (isFinishing || isDestroyed) return@post
                 when (result) {
                     is UpdateCheck.Ok -> {
@@ -1287,17 +1577,17 @@ class MainActivity : Activity() {
                         when {
                             !UpdateLogic.isNewer(release.version, currentVersion()) ->
                                 setUpdateStatus(
-                                    "You're up to date — GX6 Sound " +
+                                    "You're up to date — Tune GX6 " +
                                         "${currentVersion()} is the latest version."
                                 )
                             release.apk == null -> setUpdateStatus(
-                                "GX6 Sound ${release.version} is out, but no " +
+                                "Tune GX6 ${release.version} is out, but no " +
                                     "GX6-Sound-v${release.version}.apk was " +
                                     "attached to the release yet. Try again later."
                             )
                             else -> {
                                 setUpdateStatus(
-                                    "Update available: GX6 Sound " +
+                                    "Update available: Tune GX6 " +
                                         "${release.version} (you have " +
                                         "${currentVersion()})."
                                 )
@@ -1320,7 +1610,7 @@ class MainActivity : Activity() {
         if (isFinishing || isDestroyed || updateDialogShowing || updateBusy) return
         val notes = UpdateLogic.notesSummary(release.notes)
         val message = buildString {
-            append("You have GX6 Sound ${currentVersion()}. ")
+            append("You have Tune GX6 ${currentVersion()}. ")
             append("Version ${release.version} is available.")
             if (notes.isNotBlank()) append("\n\n").append(notes)
             append(
@@ -1332,7 +1622,7 @@ class MainActivity : Activity() {
         }
         updateDialogShowing = true
         AlertDialog.Builder(this)
-            .setTitle("Update available — GX6 Sound ${release.version}")
+            .setTitle("Update available — Tune GX6 ${release.version}")
             .setMessage(message)
             .setPositiveButton("Download & install") { _, _ ->
                 downloadAndInstall(release)
@@ -1340,7 +1630,7 @@ class MainActivity : Activity() {
             .setNegativeButton("Later") { _, _ ->
                 prefs.dismissedUpdateVersion = release.version
                 setUpdateStatus(
-                    "GX6 Sound ${release.version} is available whenever " +
+                    "Tune GX6 ${release.version} is available whenever " +
                         "you're ready — tap \u201cCheck for updates\u201d to get it."
                 )
             }
@@ -1372,13 +1662,13 @@ class MainActivity : Activity() {
             addView(pctLabel)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Downloading GX6 Sound ${release.version}")
+            .setTitle("Downloading Tune GX6 ${release.version}")
             .setView(box)
             .setCancelable(false)
             .setNegativeButton("Cancel") { _, _ -> downloadCancelled = true }
             .create()
         dialog.show()
-        setUpdateStatus("Downloading GX6 Sound ${release.version}\u2026")
+        setUpdateStatus("Downloading Tune GX6 ${release.version}\u2026")
 
         // Basename only, whatever the release asset is called.
         val safeName = asset.name.substringAfterLast('/')
@@ -1409,7 +1699,7 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@post
                 when {
                     downloadCancelled -> setUpdateStatus(
-                        "Download cancelled. You're still on GX6 Sound " +
+                        "Download cancelled. You're still on Tune GX6 " +
                             "${currentVersion()} — tap \u201cCheck for " +
                             "updates\u201d any time to try again."
                     )
@@ -1425,7 +1715,7 @@ class MainActivity : Activity() {
                     }
                     canInstallPackages() -> {
                         setUpdateStatus(
-                            "Downloaded GX6 Sound ${release.version}. " +
+                            "Downloaded Tune GX6 ${release.version}. " +
                                 "Android's installer is open — tap Install " +
                                 "to finish updating."
                         )
@@ -1434,8 +1724,8 @@ class MainActivity : Activity() {
                     else -> {
                         pendingInstallFile = file
                         setUpdateStatus(
-                            "Downloaded GX6 Sound ${release.version}. " +
-                                "Android needs your OK before GX6 Sound " +
+                            "Downloaded Tune GX6 ${release.version}. " +
+                                "Android needs your OK before Tune GX6 " +
                                 "can install it."
                         )
                         showInstallPermissionDialog(release)
@@ -1454,11 +1744,11 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("One Android OK needed")
             .setMessage(
-                "GX6 Sound ${release.version} is downloaded and ready. " +
+                "Tune GX6 ${release.version} is downloaded and ready. " +
                     "Android doesn't let apps installed outside Google " +
                     "Play update themselves until you allow it once:\n\n" +
                     "On the next screen, turn on \u201cAllow from this " +
-                    "source\u201d for GX6 Sound, then come back — the " +
+                    "source\u201d for Tune GX6, then come back — the " +
                     "install will continue where it left off. You can " +
                     "turn it off again any time in Android Settings."
             )
@@ -1475,7 +1765,7 @@ class MainActivity : Activity() {
                     awaitingInstallPermission = false
                     setUpdateStatus(
                         "Couldn't open Android Settings from here. Open " +
-                            "Settings \u2192 Apps \u2192 GX6 Sound \u2192 " +
+                            "Settings \u2192 Apps \u2192 Tune GX6 \u2192 " +
                             "Install unknown apps, allow it, then tap " +
                             "\u201cCheck for updates\u201d again."
                     )
@@ -1483,7 +1773,7 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Not now") { _, _ ->
                 setUpdateStatus(
-                    "GX6 Sound ${release.version} is downloaded but not " +
+                    "Tune GX6 ${release.version} is downloaded but not " +
                         "installed. Tap \u201cCheck for updates\u201d when " +
                         "you're ready."
                 )
@@ -1497,7 +1787,7 @@ class MainActivity : Activity() {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = ClipData.newRawUri("GX6 Sound update", uri)
+                clipData = ClipData.newRawUri("Tune GX6 update", uri)
             }
             startActivity(intent)
         } catch (e: Exception) {
@@ -1513,7 +1803,7 @@ class MainActivity : Activity() {
     private companion object {
         // Keep in step with versionName in build-apk.sh and
         // app/build.gradle.kts (only used if PackageManager fails).
-        const val FALLBACK_VERSION = "1.2.0"
+        const val FALLBACK_VERSION = "1.3.0"
         const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
     }
 
@@ -1521,9 +1811,9 @@ class MainActivity : Activity() {
         prefs.firstRunGuideSeen = true
         guideShowing = true
         AlertDialog.Builder(this)
-            .setTitle("Welcome to GX6 Sound")
+            .setTitle("Welcome to Tune GX6")
             .setMessage(
-                "1. Scan — GX6 Sound reads only your model, Android " +
+                "1. Scan — Tune GX6 reads only your model, Android " +
                     "version, speakers/outputs, EQ bands and effect " +
                     "support. Internet is used only to check GitHub " +
                     "for updates.\n\n" +
@@ -1531,7 +1821,7 @@ class MainActivity : Activity() {
                     "Boost your way (default +5 dB).\n\n" +
                     "3. Flip the big A/B switch to hear before/after. " +
                     "Turn off your phone maker's own sound effects so " +
-                    "only GX6 Sound is tuning.\n\n" +
+                    "only Tune GX6 is tuning.\n\n" +
                     "Free and unlimited — no account, no ads.")
             .setPositiveButton("Start tuning", null)
             .setOnDismissListener {
@@ -1560,23 +1850,41 @@ class MainActivity : Activity() {
             append("${mark(s.limiter)} Limiter")
             if (!s.anyAttached) {
                 append("\n\n⚠ This phone refused global audio effects. " +
-                    "GX6 Sound cannot tune other apps here — try " +
+                    "Tune GX6 cannot tune other apps here — try " +
                     "restarting the phone, and turn off the phone " +
                     "maker's own sound effects, which can block others.")
             } else if (s.error != null) {
                 append("\n\nSome effects unavailable on this phone: ${s.error}")
             }
         }
-        abButton.text = if (on) "GX6 ON — tap for original (A/B)"
-                        else "BYPASSED — tap for GX6 tuning"
-        abButton.setTextColor(Gx.Color.textPrimary)
+        abButton.text = if (on) "●  GX6 ON — tap for original (A/B)"
+                        else "○  BYPASSED — tap for GX6 tuning"
+        abButton.setTextColor(
+            if (on) Gx.Color.onAccent else Gx.Color.textPrimary)
         abButton.background = rounded(
             if (on) Gx.Color.brandGreenDark else Gx.Color.surfaceElevated,
             Gx.Radius.lg,
-            if (on) Gx.Color.brandGreenBright else Gx.Color.borderStrong
+            if (on) Gx.Color.brandGreen else Gx.Color.borderStrong
         )
+        abButton.contentDescription = if (on) {
+            "GX6 tuning is on. Tap to hear your original sound."
+        } else {
+            "GX6 tuning is bypassed, original sound playing. " +
+                "Tap to turn GX6 tuning on."
+        }
+        headerStatusPill?.apply {
+            text = if (on) "●  GX6 ON" else "○  Bypassed"
+            setTextColor(
+                if (on) Gx.Color.brandGreenBright else Gx.Color.textSecondary)
+            contentDescription = if (on) "Status: GX6 tuning on"
+                else "Status: bypassed, original sound"
+        }
         presetCards.forEach { (name, cardView) ->
-            cardView.setChipState(name == SoundEngine.profile.presetName)
+            val active = name == SoundEngine.profile.presetName
+            cardView.setCardState(active)
+            val desc = presetDescriptions[name] ?: ""
+            cardView.contentDescription = "Preset $name. $desc" +
+                if (active) ". Currently selected" else ""
         }
         suppressSliderEvents = true
         val boostDb = SoundEngine.profile.volumeBoostDb
@@ -1651,11 +1959,21 @@ class MainActivity : Activity() {
         eqBandCount = s.bandCentreHz.size
         eqContainer.removeAllViews()
         if (s.bandCentreHz.isEmpty()) {
+            // Error state: what broke + what to do (DESIGN.md §9).
+            eqContainer.addView(label("⚠  Equaliser unavailable here",
+                Gx.Type.body, Gx.Color.warning, bold = true,
+                gravity = Gravity.START))
+            eqContainer.addView(spacer(Gx.Space.sm))
             eqContainer.addView(label(
-                "Equaliser unavailable on this phone — the system " +
-                    "refused the global EQ. Bass/width/loudness in " +
-                    "Advanced may still work.",
-                13f, Gx.Color.warning, gravity = Gravity.START))
+                "This phone refused the global EQ, so band sliders " +
+                    "can't work here. Bass, width and loudness in " +
+                    "Advanced below may still work. Restarting the " +
+                    "phone and turning off the maker's own sound " +
+                    "effects can also help.",
+                Gx.Type.bodySmall, Gx.Color.textSecondary,
+                gravity = Gravity.START).apply {
+                setLineSpacing(0f, 1.3f)
+            })
             return
         }
         val gains = Presets.gainsForBands(
@@ -1677,6 +1995,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.END
             )
             val slider = SeekBar(this).apply {
+                tintSlider(this)
                 max = steps
                 progress = ((gains[index] - s.minDb) * 2).toInt()
                 contentDescription = "Equaliser ${Presets.freqLabel(hz)} hertz"
@@ -1738,9 +2057,14 @@ class MainActivity : Activity() {
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(Gx.Color.surface, Gx.Radius.lg, Gx.Color.border)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
+        setPadding(dp(Gx.Space.lg), dp(Gx.Space.lg),
+            dp(Gx.Space.lg), dp(Gx.Space.lg))
     }
 
+    /**
+     * The one main action on a card: GX red fill, white bold text,
+     * 52dp tall (DESIGN.md §8.1).
+     */
     private fun primaryButton(
         text: String,
         description: String,
@@ -1748,25 +2072,59 @@ class MainActivity : Activity() {
     ): Button = Button(this).apply {
         this.text = text
         textSize = 16f
+        typeface = Typeface.DEFAULT_BOLD
         isAllCaps = false
-        minHeight = dp(56)
-        setTextColor(Gx.Color.textPrimary)
-        background = rounded(Gx.Color.brandGreenDark, Gx.Radius.md,
-            Gx.Color.brandGreenBright)
+        minHeight = dp(52)
+        minimumHeight = dp(52)
+        setTextColor(Gx.Color.onAccent)
+        background = rounded(Gx.Color.brandRedStrong, Gx.Radius.md)
         contentDescription = description
         setOnClickListener { onClick() }
+        pressFeedback()
+    }
+
+    /** Quiet action: surface-3 + stroke (DESIGN.md §8.1). */
+    private fun secondaryButton(
+        text: String,
+        description: String,
+        onClick: () -> Unit
+    ): Button = Button(this).apply {
+        this.text = text
+        textSize = 15f
+        isAllCaps = false
+        minHeight = dp(Gx.MIN_TOUCH_DP)
+        minimumHeight = dp(Gx.MIN_TOUCH_DP)
+        setTextColor(Gx.Color.textPrimary)
+        background = rounded(Gx.Color.surfaceElevated, Gx.Radius.md,
+            Gx.Color.border)
+        contentDescription = description
+        setOnClickListener { onClick() }
+        pressFeedback()
     }
 
     private fun sectionTitle(text: String): TextView =
-        label(text, 13f, Gx.Color.textMuted, bold = true,
+        label(text, Gx.Type.label, Gx.Color.textSecondary, bold = true,
             gravity = Gravity.START).apply {
             letterSpacing = 0.08f
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(Gx.Space.sm))
+            if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
         }
+
+    /** GX slider colours: green progress/thumb, quiet track. */
+    private fun tintSlider(slider: SeekBar) {
+        slider.progressTintList =
+            ColorStateList.valueOf(Gx.Color.brandGreenBright)
+        slider.thumbTintList =
+            ColorStateList.valueOf(Gx.Color.brandGreenBright)
+        slider.progressBackgroundTintList =
+            ColorStateList.valueOf(Gx.Color.surfaceElevated)
+        slider.minimumHeight = dp(Gx.MIN_TOUCH_DP)
+    }
 
     private fun spacer(heightDp: Int): View = View(this).apply {
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp)
         )
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 }

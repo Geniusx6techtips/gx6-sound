@@ -1,28 +1,41 @@
-# GX6 Sound
+# Tune GX6
 
-![GX6 Sound icon](demo/icon-sheet.png)
+![Tune GX6 icon](demo/icon-sheet.png)
 
 Premium flagship-style warm tuning for Android speakers — built to be
 the best free equaliser app, with every feature unlocked for everyone.
+
+**Same app, new name: Tune GX6 was GX6 Sound.** Same package
+(`com.geniusx6.gx6sound`), same signing key, same repo and same
+`GX6-Sound-vX.Y.Z.apk` download asset — updating keeps your
+settings and presets; nothing to reinstall.
 
 **Created by GeniusX6 (Adhip Pandey) — free, unlimited.** No account,
 no ads, no subscriptions, no feature locks, no tracking. Internet is
 used only to check GitHub for updates (see Privacy below).
 
-> GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
+> Tune GX6 by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
 
 ## Honest promise
 
-GX6 Sound tunes your phone toward the *character* of premium flagship
+Tune GX6 tunes your phone toward the *character* of premium flagship
 sound — warm, full bass, smooth treble. Exact flagship sound needs
 that flagship's hardware: the speaker drivers, enclosure and amplifier
 are different on every phone, and no app can change physics. Closer
 in character, honestly — not identical, and we will never claim
 otherwise.
 
-## New GX6 family icon (v1.2.0)
+## Professional polish (v1.3.0)
 
-New GX6 family icon. Same app, same settings — updates keep working.
+The shared GX design system on every screen: consistent top bar with
+live status, bottom navigation, cards, buttons, type and spacing;
+**light + dark** appearance (Settings → Appearance — System, Light
+or Dark); 48dp minimum touch targets and screen-reader headings,
+selected states and live status; honest loading, empty and error
+states; a one-time Home tip card (**Got it** / **Show next time**);
+tidier Settings, About and licences; subtle animations that respect
+reduce-motion. Same sound — the equaliser, presets and updater are
+unchanged, and your settings are kept.
 
 ## Modern tabbed app + in-app updates (v1.2.0)
 
@@ -39,7 +52,7 @@ New GX6 family icon. Same app, same settings — updates keep working.
 - **Settings** — privacy, backup/restore, hearing safety, updates
   (Check for updates + What's new / Changelog), about.
 
-**In-app updates (v1.2.0):** GX6 Sound checks GitHub Releases in the
+**In-app updates (v1.2.0):** Tune GX6 checks GitHub Releases in the
 background at most once every 6 hours (never blocking your music)
 and prompts with the new version and changelog summary when one is
 out — **Download & install** or **Later**. Settings → Updates has a
@@ -63,7 +76,7 @@ The app declares seven permissions (`INTERNET`,
 `REQUEST_INSTALL_PACKAGES`, `MODIFY_AUDIO_SETTINGS`,
 `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
 `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`). Internet is used
-**only** to check GitHub Releases for a newer GX6 Sound and download
+**only** to check GitHub Releases for a newer Tune GX6 release and download
 it if you tap Download & install; `REQUEST_INSTALL_PACKAGES` lets
 Android show its install prompt for that download (you still tap
 Install once, and can revoke it in Android Settings). No account, no
@@ -133,7 +146,7 @@ low end, warm mids, treble smoothed instead of harsh.
   hardware (above).
 - Some phones/OEM builds refuse or ignore global audio effects, and
   some apps use their own audio path that bypasses the global mix.
-  GX6 Sound shows on Home which effects actually attached instead of
+  Tune GX6 shows on Home which effects actually attached instead of
   pretending. An advanced per-app mode via ADB is on the roadmap —
   it is not in this version.
 - Turn **off** your phone maker's own sound effects (e.g. Dolby
@@ -148,17 +161,16 @@ low end, warm mids, treble smoothed instead of harsh.
 
 Latest release: https://github.com/Geniusx6techtips/gx6-sound/releases/latest
 
-1. Download `GX6-Sound-v1.2.0.apk` (or newer) and verify it against
+1. Download `GX6-Sound-v1.3.0.apk` (or newer) and verify it against
    `SHA256SUMS.txt` from the same release. Upgrading from v1.0.x /
    v1.1.0: install over the top — same signing key, and your saved
-   settings/presets are kept (preset names updated to GX Signature
-   Warm/Bass/Voice, same curves). From v1.2.0 on, updates can also
+   settings/presets are kept. From v1.2.0 on, updates can also
    arrive in-app (above) — the manual download always works too.
 2. Tap it and allow "install unknown apps" for your browser/files app
    if Android asks. Sideloaded apps can show a Play Protect warning —
    that is normal for direct APKs; choose *More details → Install
    anyway* only if you got the file from GeniusX6.
-3. Open GX6 Sound, allow notifications (for the on/off control), read
+3. Open Tune GX6, allow notifications (for the on/off control), read
    your phone scan, tap **Apply Recommended**.
 4. Turn off the phone maker's own sound effects (above), play music,
    and flip the big A/B switch to hear the difference.
@@ -186,8 +198,8 @@ Settings → About → Open-source licences.
 
 ## Trademarks / disclaimer
 
-GX6 Sound by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
+Tune GX6 by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not affiliated with, endorsed by, or sponsored by Apple, Google, Samsung, or Dolby Laboratories. All product and company names are trademarks of their respective owners and are used only to describe compatibility.
 
 Apple and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Android is a trademark of Google LLC. Samsung and Galaxy are trademarks of Samsung Electronics. Dolby and Dolby Atmos are trademarks of Dolby Laboratories. References to other products (for example, guidance to turn off a phone maker's own sound effects) are descriptive only and do not imply affiliation or endorsement.
 
-Name protection is separate from the code licence: MIT grants rights to the *code*, not to the *name*. "GX6 Sound" and the GeniusX6 name identify this project and its official releases; forks and commercial redistributions must not present themselves as GX6 Sound or imply endorsement by GeniusX6 (Adhip Pandey).
+Name protection is separate from the code licence: MIT grants rights to the *code*, not to the *name*. "Tune GX6" (formerly "GX6 Sound") and the GeniusX6 name identify this project and its official releases; forks and commercial redistributions must not present themselves as Tune GX6 / GX6 Sound or imply endorsement by GeniusX6 (Adhip Pandey).

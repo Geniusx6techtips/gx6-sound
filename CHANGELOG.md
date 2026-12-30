@@ -1,6 +1,51 @@
-# GX6 Sound — changelog
+# Tune GX6 — changelog
 
 Created by GeniusX6 (Adhip Pandey) — free, unlimited.
+
+## v1.3.0 — 2026-12-30
+
+Same app, new name: **Tune GX6** (was GX6 Sound). Same package
+(`com.geniusx6.gx6sound`), same signing key, same repo and same
+`GX6-Sound-vX.Y.Z.apk` updater asset, so updates install over
+the top and saved settings/presets are kept.
+
+Professional polish, same sound. Tune GX6 now follows the shared GX
+design system on every screen — the equaliser, all 12 presets, your
+custom presets, per-device profiles and the in-app updater work
+exactly as before, and your saved settings are kept (same package,
+same signing key).
+
+- **GX design system throughout:** consistent top bar with a live
+  GX6 ON / Bypassed status pill, bottom navigation, cards, buttons
+  (one red primary action, quiet secondary actions, green means
+  tuning is on), type scale and 4dp spacing grid. Status first,
+  plain English, honest states.
+- **Light + dark:** Settings → Appearance — System (follows your
+  phone, the default), Light or Dark. Dialogs and system bars match
+  the chosen palette; contrast follows the design system's WCAG AA
+  token pairs in both themes.
+- **Accessibility:** every touch target at least 48dp, section
+  headings and selected states announced to screen readers, live
+  status announcements, the EQ curve described in words (bass /
+  midrange / treble), colour never the only signal, text never
+  below 12sp.
+- **Loading / empty / error states:** scanning shows a spinner with
+  plain words and disables Rescan until the report lands; checking
+  for updates shows "Checking…"; no custom presets yet is a proper
+  empty state; a refused EQ and a bad import/backup explain what
+  broke and what to do, and change nothing.
+- **One-time tips:** a short tip card on Home — **Got it** dismisses
+  it for good, **Show next time** hides it for this launch only.
+  Settings → General → Show tips again brings it back.
+- **Settings / About / licences tidy:** Appearance at the top,
+  quieter secondary buttons for the guide, tips, licences and
+  changelog; the same honest limits, disclaimer and open-source
+  licences, easier to scan.
+- **Subtle motion:** 120ms press feedback, 200ms tab fade-and-rise,
+  tip card fades away — all switched off when the phone's
+  reduce-motion / animator setting is off.
+- No new permissions, no new third-party libraries, no audio-path
+  changes. Internet is still used only to check GitHub for updates.
 
 ## v1.2.0 — 2026-12-29
 

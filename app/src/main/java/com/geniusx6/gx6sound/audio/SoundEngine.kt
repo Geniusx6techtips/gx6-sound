@@ -1,4 +1,4 @@
-// GX6 Sound — global audio-effects engine (session 0).
+// Tune GX6 — global audio-effects engine (session 0).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // Effects attach to audio session 0, the global output mix, so they shape

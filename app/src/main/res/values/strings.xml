@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- GX6 Sound strings. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
+<!-- Tune GX6 strings. Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited. -->
 <resources>
-    <string name="app_name">GX6 Sound</string>
+    <string name="app_name">Tune GX6</string>
     <string name="tagline">Premium flagship-style warm tuning</string>
-    <string name="widget_description">Toggle GX6 Sound tuning on or bypassed</string>
+    <string name="widget_description">Toggle Tune GX6 tuning on or bypassed</string>
     <string name="credit">Created by GeniusX6 (Adhip Pandey) — free, unlimited</string>
 </resources>

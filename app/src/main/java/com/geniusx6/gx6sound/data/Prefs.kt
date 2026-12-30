@@ -1,9 +1,10 @@
-// GX6 Sound — persisted settings, one profile per output type.
+// Tune GX6 — persisted settings, one profile per output type.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.geniusx6.gx6sound.audio.Appearance
 import com.geniusx6.gx6sound.audio.Backup
 import com.geniusx6.gx6sound.audio.BackupData
 import com.geniusx6.gx6sound.audio.CurvePoint
@@ -114,6 +115,18 @@ class Prefs(context: Context) {
     var dismissedUpdateVersion: String
         get() = sp.getString("dismissed_update_version", "") ?: ""
         set(v) = sp.edit().putString("dismissed_update_version", v).apply()
+
+    /** v1.3.0 appearance: system / light / dark (Settings). */
+    var appearanceKey: String
+        get() = sp.getString("appearance", Appearance.SYSTEM.key)
+            ?: Appearance.SYSTEM.key
+        set(v) = sp.edit()
+            .putString("appearance", Appearance.fromKey(v).key).apply()
+
+    /** v1.3.0 Home tip card dismissed with "Got it" (forever). */
+    var tipDismissed: Boolean
+        get() = sp.getBoolean("tip_dismissed", false)
+        set(v) = sp.edit().putBoolean("tip_dismissed", v).apply()
 
     /** Last bottom-nav tab, restored on next open. */
     var selectedTabKey: String

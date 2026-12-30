@@ -1,4 +1,4 @@
-// GX6 Sound — scan-based preset recommendations (pure Kotlin, testable).
+// Tune GX6 — scan-based preset recommendations (pure Kotlin, testable).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 

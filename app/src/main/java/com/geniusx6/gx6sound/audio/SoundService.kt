@@ -1,4 +1,4 @@
-// GX6 Sound — foreground service that keeps the effects alive.
+// Tune GX6 — foreground service that keeps the effects alive.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.gx6sound.audio
 
@@ -54,18 +54,19 @@ class SoundService : Service() {
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(
-                    CHANNEL_ID,
-                    "GX6 Sound",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Keeps GX6 Sound tuning active"
-                    setShowBadge(false)
-                }
-            )
-        }
+        // Same channel id as before the rename; re-creating with the
+        // same id only updates the visible name/description and keeps
+        // the user's channel settings.
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                "Tune GX6",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Keeps Tune GX6 tuning active"
+                setShowBadge(false)
+            }
+        )
     }
 
     private fun buildNotification(): Notification {
@@ -85,7 +86,7 @@ class SoundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val on = SoundEngine.masterOn
-        val title = if (on) "GX6 Sound is on" else "GX6 Sound bypassed"
+        val title = if (on) "Tune GX6 is on" else "Tune GX6 bypassed"
         val text = "${SoundEngine.profile.presetName} · ${SoundEngine.output.label}" +
             if (on) "" else " · original sound"
         return Notification.Builder(this, CHANNEL_ID)

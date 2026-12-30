@@ -1,4 +1,4 @@
-// GX6 Sound — built-in A/B test sound (generated, no audio files).
+// Tune GX6 — built-in A/B test sound (generated, no audio files).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 //
 // A short warm chord loop (Am – F – C – G) with bass notes and harmonics,
