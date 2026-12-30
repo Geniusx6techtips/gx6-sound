@@ -203,3 +203,25 @@ Tune GX6 by GeniusX6 (Adhip Pandey) is an independent, unofficial app. It is not
 Apple and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Android is a trademark of Google LLC. Samsung and Galaxy are trademarks of Samsung Electronics. Dolby and Dolby Atmos are trademarks of Dolby Laboratories. References to other products (for example, guidance to turn off a phone maker's own sound effects) are descriptive only and do not imply affiliation or endorsement.
 
 Name protection is separate from the code licence: MIT grants rights to the *code*, not to the *name*. "Tune GX6" (formerly "GX6 Sound") and the GeniusX6 name identify this project and its official releases; forks and commercial redistributions must not present themselves as Tune GX6 / GX6 Sound or imply endorsement by GeniusX6 (Adhip Pandey).
+
+## F-Droid build (v1.3.1+)
+
+Tune GX6 ships in two flavours from this one codebase:
+
+- **github** — the APK on GitHub Releases / the GX6 F-Droid repo.
+  In-app updater on (checks GitHub Releases, downloads the update).
+- **fdroid** — for the main F-Droid repo. The self-updater is
+  compiled out (`app/src/fdroid/` stubs contain no network code),
+  and `INTERNET` + `REQUEST_INSTALL_PACKAGES` are removed in the
+  fdroid manifest overlay. Updates come from F-Droid itself. The
+  app works fully offline either way.
+
+Build the F-Droid flavour with `./gradlew assembleFdroidRelease`.
+
+**Signing split:** the GitHub APK is signed with the developer key
+of GeniusX6 (Adhip Pandey); the main F-Droid repo builds from this
+source and signs with an F-Droid-held key. Android treats the two
+as different signers, so switching between the GitHub build and
+the F-Droid build means uninstall + reinstall (export your presets
+first with backup/restore). Within either channel, updates install
+in place and keep your settings.

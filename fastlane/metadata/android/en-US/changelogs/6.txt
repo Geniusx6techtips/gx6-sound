@@ -1,0 +1,1 @@
+F-Droid-ready build, same sound. The F-Droid flavour has the self-updater compiled out and no internet permission — updates come from F-Droid. Code checked: no tracking, ads or third-party libraries. Settings and presets kept. Free and unlimited, by GeniusX6 (Adhip Pandey).

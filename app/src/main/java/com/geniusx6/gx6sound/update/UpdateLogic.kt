@@ -253,6 +253,15 @@ internal object MiniJson {
  */
 object ChangelogInfo {
     val ENTRIES = listOf(
+        "v1.3.1" to
+            "F-Droid-ready build, same sound. Tune GX6 now ships " +
+                "in two flavours from one codebase: the GitHub build " +
+                "keeps the in-app updater exactly as before, and the " +
+                "F-Droid build has the updater compiled out with no " +
+                "internet permission at all — updates there come " +
+                "from F-Droid. Code checked for the F-Droid " +
+                "submission: no tracking, ads or third-party " +
+                "libraries. Settings and presets are kept.",
         "v1.3.0" to
             "Same app, new name: Tune GX6 (was GX6 Sound). " +
                 "Same package, same signing key, same settings, " +

@@ -2,6 +2,18 @@
 
 Created by GeniusX6 (Adhip Pandey) — free, unlimited.
 
+## v1.3.1 — 2026-12-30
+
+F-Droid-ready build, same sound. One codebase, two distribution
+flavours: `github` (this download — in-app updater unchanged) and
+`fdroid` (updater compiled out, `INTERNET` and
+`REQUEST_INSTALL_PACKAGES` removed, updates come from F-Droid).
+Full code check for the main F-Droid submission: MIT, zero
+third-party libraries, no tracking/ads/Google services, network
+code only in the GitHub flavour's updater. Gradle wrapper added so
+the Gradle build is the real, reproducible build. Settings and
+presets are kept (same package, same signing key).
+
 ## v1.3.0 — 2026-12-30
 
 Same app, new name: **Tune GX6** (was GX6 Sound). Same package

@@ -176,7 +176,9 @@ class MainActivity : Activity() {
         // Background update check a moment after launch: throttled to
         // once per 6 hours, silent unless a newer version is found,
         // and never in the way of tuning.
-        main.postDelayed({ backgroundUpdateCheck() }, 2_500)
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            main.postDelayed({ backgroundUpdateCheck() }, 2_500)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1117,7 +1119,16 @@ class MainActivity : Activity() {
         card.addView(label("What Tune GX6 scans — and never scans", 16f,
             Gx.Color.textPrimary, bold = true, gravity = Gravity.START))
         card.addView(spacer(8))
-        card.addView(label(PrivacyInfo.CARD_TEXT, 13f,
+        card.addView(label(
+            if (BuildConfig.SELF_UPDATE_ENABLED) PrivacyInfo.CARD_TEXT
+            else PrivacyInfo.CARD_TEXT.replace(
+                "Internet is used only to check GitHub for Tune GX6 " +
+                    "updates and download one if you tap " +
+                    "Download & install. ",
+                "This F-Droid build has no internet permission " +
+                    "and no self-updater; updates come from " +
+                    "F-Droid. "),
+            13f,
             Gx.Color.textSecondary, gravity = Gravity.START).apply {
             setLineSpacing(0f, 1.35f)
         })
@@ -1459,6 +1470,13 @@ class MainActivity : Activity() {
             Gx.Color.textPrimary, bold = true, gravity = Gravity.START))
         card.addView(spacer(6))
         card.addView(label(
+            if (!BuildConfig.SELF_UPDATE_ENABLED)
+                "Updates come from F-Droid. This build has no " +
+                    "self-updater and no internet permission — Tune GX6 " +
+                    "works fully offline, with no tracking, analytics " +
+                    "or account, and no audio, messages or contacts " +
+                    "are ever scanned."
+            else
             "Tune GX6 checks GitHub Releases for a newer version in " +
                 "the background (at most once every 6 hours) and tells " +
                 "you here if one is found. Updates download inside the " +
@@ -1480,12 +1498,14 @@ class MainActivity : Activity() {
         updateStatusView = status
         card.addView(status)
         card.addView(spacer(12))
-        val checkButton = primaryButton("Check for updates",
-            "Check GitHub for a newer Tune GX6") { manualUpdateCheck() }
-        checkButton.isEnabled = !updateBusy
-        updateCheckButton = checkButton
-        card.addView(checkButton)
-        card.addView(spacer(10))
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            val checkButton = primaryButton("Check for updates",
+                "Check GitHub for a newer Tune GX6") { manualUpdateCheck() }
+            checkButton.isEnabled = !updateBusy
+            updateCheckButton = checkButton
+            card.addView(checkButton)
+            card.addView(spacer(10))
+        }
         card.addView(secondaryButton("What's new / Changelog",
             "Show the Tune GX6 changelog") { showChangelog() })
         return card
@@ -1520,6 +1540,7 @@ class MainActivity : Activity() {
     // Background check on launch: throttled, completely silent
     // unless a newer version is found. Never delays EQ/audio.
     private fun backgroundUpdateCheck() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         if (updateBusy || updateDialogShowing) return
         val now = System.currentTimeMillis()
         if (now - prefs.lastUpdateCheckMs < UPDATE_CHECK_INTERVAL_MS) return
@@ -1556,6 +1577,7 @@ class MainActivity : Activity() {
     // Manual check from Settings: bypasses the throttle and the
     // "Later" dismissal, and always reports a result.
     private fun manualUpdateCheck() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         if (updateBusy) return
         updateBusy = true
         updateCheckButton?.isEnabled = false
@@ -1803,7 +1825,7 @@ class MainActivity : Activity() {
     private companion object {
         // Keep in step with versionName in build-apk.sh and
         // app/build.gradle.kts (only used if PackageManager fails).
-        const val FALLBACK_VERSION = "1.3.0"
+        const val FALLBACK_VERSION = "1.3.1"
         const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
     }
 
@@ -1815,8 +1837,13 @@ class MainActivity : Activity() {
             .setMessage(
                 "1. Scan — Tune GX6 reads only your model, Android " +
                     "version, speakers/outputs, EQ bands and effect " +
-                    "support. Internet is used only to check GitHub " +
-                    "for updates.\n\n" +
+                    "support." +
+                    (if (BuildConfig.SELF_UPDATE_ENABLED)
+                        " Internet is used only to check GitHub " +
+                            "for updates."
+                    else " No internet permission — updates come " +
+                        "from F-Droid.") +
+                    "\n\n" +
                     "2. Apply Recommended on Home, then set Volume " +
                     "Boost your way (default +5 dB).\n\n" +
                     "3. Flip the big A/B switch to hear before/after. " +

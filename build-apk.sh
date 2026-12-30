@@ -20,8 +20,8 @@ export ANDROID_SDK_ROOT JAVA_HOME KOTLINC
 if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
   PATH="$JAVA_HOME/bin:$PATH"; export PATH
 fi
-VERSION_CODE=5
-VERSION_NAME="1.3.0"
+VERSION_CODE=6
+VERSION_NAME="1.3.1"
 BT="$ANDROID_SDK_ROOT/build-tools/34.0.0"
 ANDROID_JAR="$ANDROID_SDK_ROOT/platforms/android-34/android.jar"
 KOTLINC="${KOTLINC:-kotlinc}"
@@ -40,7 +40,23 @@ sed 's|<manifest |<manifest package="com.geniusx6.gx6sound" |' \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" "$WORK/res.zip"
 
 echo "== kotlin =="
-find app/src/main/java "$WORK/gen" -name '*.kt' -o -name '*.java' > "$WORK/sources.txt"
+# Manual build is the "github" flavour (updater on). Generate the
+# BuildConfig the Gradle build would generate, and compile the
+# github-flavour updater sources alongside main.
+mkdir -p "$WORK/gen/com/geniusx6/gx6sound"
+cat > "$WORK/gen/com/geniusx6/gx6sound/BuildConfig.java" <<EOF
+package com.geniusx6.gx6sound;
+public final class BuildConfig {
+    public static final boolean DEBUG = false;
+    public static final String APPLICATION_ID = "com.geniusx6.gx6sound";
+    public static final String BUILD_TYPE = "release";
+    public static final String FLAVOR = "github";
+    public static final int VERSION_CODE = $VERSION_CODE;
+    public static final String VERSION_NAME = "$VERSION_NAME";
+    public static final boolean SELF_UPDATE_ENABLED = true;
+}
+EOF
+find app/src/main/java app/src/github/java "$WORK/gen" -name '*.kt' -o -name '*.java' > "$WORK/sources.txt"
 "$KOTLINC" @"$WORK/sources.txt" -cp "$ANDROID_JAR" -d "$WORK/classes.jar"
 
 echo "== dex =="

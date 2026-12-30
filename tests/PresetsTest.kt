@@ -475,7 +475,7 @@ fun main() {
     expect("empty notes, empty summary",
         UpdateLogic.notesSummary("") == "")
     expect("changelog newest first",
-        ChangelogInfo.ENTRIES.first().first == "v1.3.0")
+        ChangelogInfo.ENTRIES.first().first == "v1.3.1")
     expect("changelog v1.3.0 polish",
         ChangelogInfo.text().contains("light and dark"))
     expect("changelog keeps v1.2.0 updater entry",

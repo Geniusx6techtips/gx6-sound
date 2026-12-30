@@ -13,8 +13,29 @@ android {
         applicationId = "com.geniusx6.gx6sound"
         minSdk = 26          // Android 8.0+
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.3.1"
+    }
+
+    // Two distribution flavours, same app:
+    //  - github: in-app updater (checks GitHub Releases, downloads APK)
+    //  - fdroid: updater compiled out (src/fdroid stubs, no network code),
+    //    INTERNET + REQUEST_INSTALL_PACKAGES removed in the fdroid
+    //    manifest overlay; updates come from F-Droid itself.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
